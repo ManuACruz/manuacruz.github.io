@@ -5,7 +5,7 @@
 // the printed music), so every pattern stays lined up with it; the chord changes twice a bar.
 // Mats: palm (as written), pineapple (cha-cha-chá), shell (bolero, soft, with echo), chili (mambo).
 
-import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=6';
+import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=7';
 
 // ---------- figures ----------
 const tri = (d, c, cls = '') => `<path ${cls ? `class="${cls}" ` : ''}d="${d}" fill="${c}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
