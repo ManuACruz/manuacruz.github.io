@@ -6,7 +6,7 @@
 // Figures can be dragged; a short tap also makes one hop to the next place (a mat, then the
 // next mat, and after all four back to the shelf), so small hands that cannot drag yet can play.
 
-import { createEngine } from './engine.js?v=5';
+import { createEngine, loadSamples } from './engine.js?v=6';
 
 const MIN_SONG_MS = 1500; // a song shorter than this ends without applause
 
@@ -22,7 +22,9 @@ export function boot(theme) {
   const look = theme.look || {};
   const party = theme.celebrate;
   const GLOW = look.glow ?? 0.3;
-  const BPM = theme.song.bpm;
+  const firstBpm = (theme.songs ? theme.songs[0].song : theme.song).bpm;
+  // Recorded instruments start loading at once, so they are ready by the first touch.
+  const samples = theme.samples ? loadSamples(theme.samples) : null;
 
   // Colours the theme changes; anything it leaves out keeps the wooden default from style.css.
   const CSS_VARS = { table: '--table', trayA: '--tray-a', trayB: '--tray-b', trayEdge: '--tray-edge', slot: '--slot', veil: '--veil', play: '--play', playDeep: '--play-d' };
@@ -407,7 +409,7 @@ export function boot(theme) {
       const now = engine.now();
       while (queue.length && queue[0].t <= now) fire(queue.shift(), ts);
     }
-    const beat = (ts / 1000) * (BPM / 60) * Math.PI; // one sway every two beats
+    const beat = (ts / 1000) * ((engine ? engine.bpm() : firstBpm) / 60) * Math.PI; // one sway every two beats
     const follow = 1 - Math.pow(0.00002, dt);
     for (const p of pieces) {
       const k = p.held != null ? 1 : follow;
@@ -455,6 +457,7 @@ export function boot(theme) {
     if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch { /* older Safari */ } }
     engine = createEngine(new AC({ latencyHint: 'interactive' }), theme, {
       onNote: (id, t, len) => queue.push({ id, t, len }),
+      samples,
     });
     engine.resume();
     engine.chime();
@@ -481,5 +484,5 @@ export function boot(theme) {
   requestAnimationFrame(frame);
 
   // For testing from the console.
-  window.__chimpun = { theme, pieces, zones, tapHop, drop, checkEnd, setZone, begin, get engine() { return engine; }, get songActive() { return songActive; } };
+  window.__chimpun = { theme, samples, pieces, zones, tapHop, drop, checkEnd, setZone, begin, get engine() { return engine; }, get songActive() { return songActive; } };
 }

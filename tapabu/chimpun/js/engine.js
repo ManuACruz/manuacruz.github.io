@@ -12,6 +12,9 @@
 // A theme supplies: song (tempo, bar length, chords), parts (one per figure: patterns per mat),
 // mats (echo / room per mat), optional voices of its own, and the touch, start and ending sounds.
 
+import INDEX from '../samples/index.js?v=6';
+
+const SAMPLE_BASE = new URL('../samples/', import.meta.url);
 const LOOK = 0.13; // how far ahead notes are handed to the audio clock
 const MASTER = 0.5; // overall level going into the compressor and limiter
 const MAJ = [0, 2, 4, 7, 9];
@@ -26,23 +29,110 @@ export const degToMidi = (root, scale, deg) => {
   return root + scale[deg - o * n] + 12 * o;
 };
 
+// One bar of a chord-relative pattern: a digit starts a note, '-' holds it, '.' rests.
+function parse(str, STEPS) {
+  if (str.length !== STEPS) console.warn(`pattern is not ${STEPS} steps:`, str);
+  const at = new Array(STEPS).fill(null);
+  const hold = new Array(STEPS).fill(null);
+  for (let i = 0; i < STEPS; i++) {
+    const c = str[i];
+    if (c >= '0' && c <= '9') {
+      let len = 1;
+      while (i + len < STEPS && str[i + len] === '-') len++;
+      const n = { step: i, deg: +c, len };
+      at[i] = n;
+      for (let k = 1; k < len; k++) hold[i + k] = n;
+    }
+  }
+  return { at, hold };
+}
+
+// A real tune, written out note by note. One string per bar; each token is a note name with
+// octave (middle C is C4), a colon and its length in steps, or r for a rest: 'F#5:4 r:2 A5:2'.
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function parseTune(bars, STEPS) {
+  return bars.map((bar) => {
+    const at = new Array(STEPS).fill(null);
+    const hold = new Array(STEPS).fill(null);
+    let s = 0;
+    for (const tok of bar.trim().split(/\s+/)) {
+      const [name, d] = tok.split(':');
+      const len = +d;
+      const m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
+      if (m) {
+        const n = { step: s, len, midi: 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) };
+        if (s < STEPS) at[s] = n;
+        for (let k = 1; k < len && s + k < STEPS; k++) hold[s + k] = n;
+      } else if (name !== 'r') console.warn('not a note:', tok);
+      s += len;
+    }
+    if (s !== STEPS) console.warn(`tune bar is ${s} steps, not ${STEPS}:`, bar);
+    return { at, hold };
+  });
+}
+
+// Fetches and decodes the recordings a theme asks for (names of sets in samples/index.js).
+// Decoding starts at once, before the first touch, on an offline context; the buffers play in
+// any context. Until a recording has arrived, its notes are simply silent.
+export function loadSamples(names = []) {
+  const store = { sets: {}, ready: false, done: null };
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const dec = new OAC(1, 1, 44100);
+  const decode = (ab) => new Promise((res, rej) => {
+    const p = dec.decodeAudioData(ab, res, rej);
+    if (p && p.catch) p.catch(rej);
+  });
+  const jobs = [];
+  for (const name of names) {
+    const list = INDEX[name];
+    if (!list) { console.warn('no such recording set:', name); continue; }
+    const set = store.sets[name] = list.map(([midi]) => ({ midi, buf: null }));
+    list.forEach(([, file], i) => jobs.push(
+      fetch(new URL(file, SAMPLE_BASE)).then((r) => r.arrayBuffer()).then(decode)
+        .then((buf) => { set[i].buf = buf; })
+        .catch((e) => console.warn('recording failed:', file, e))));
+  }
+  store.done = Promise.all(jobs).then(() => { store.ready = true; });
+  return store;
+}
+
 export function createEngine(ctx, theme, opts = {}) {
   const onNote = opts.onNote || (() => {});
   const sr = ctx.sampleRate;
-  const song = theme.song;
-  const SPB = song.stepsPerBeat || 4;
-  const STEPS = SPB * (song.beatsPerBar || 4);
-  const SD = 60 / song.bpm / SPB; // one step, in seconds
-  const SWING = song.swing || 0;  // off-beat steps arrive this fraction of a step late
-  const CS = song.chordSteps || STEPS; // how long one chord lasts; a bar unless the song says so
-  // Each chord's scale. In a song with a key, the key's notes counted from the chord's root.
-  const keyPcs = song.key ? (song.key.minor ? KEY_MIN : KEY_MAJ).map((x) => (x + song.key.tonic) % 12) : null;
-  const PROG = song.prog.map((c) => ({
-    ...c,
-    scale: c.scale || (keyPcs ? keyPcs.map((pc) => (pc - c.mel + 120) % 12).sort((a, b) => a - b) : c.min ? MIN : MAJ),
-  }));
-  const chordAt = (i) => PROG[Math.floor(i / CS) % PROG.length];
+  const samples = opts.samples || { sets: {} };
+
+  // A theme has one song, or a list of songs that take turns: each new song is the next one.
+  function compileSong(def) {
+    const song = def.song;
+    const SPB = song.stepsPerBeat || 4;
+    const STEPS = SPB * (song.beatsPerBar || 4);
+    // Each chord's scale. In a song with a key, the key's notes counted from the chord's root.
+    const keyPcs = song.key ? (song.key.minor ? KEY_MIN : KEY_MAJ).map((x) => (x + song.key.tonic) % 12) : null;
+    const PROG = song.prog.map((c) => ({
+      ...c,
+      scale: c.scale || (keyPcs ? keyPcs.map((pc) => (pc - c.mel + 120) % 12).sort((a, b) => a - b) : c.min ? MIN : MAJ),
+    }));
+    const c = {
+      def, song, parts: def.parts, STEPS, PROG, compiled: {},
+      SD: 60 / song.bpm / SPB,          // one step, in seconds
+      SWING: song.swing || 0,           // off-beat steps arrive this fraction of a step late
+      CS: song.chordSteps || STEPS,     // how long one chord lasts; a bar unless the song says so
+    };
+    for (const id of IDS) {
+      const p = def.parts[id];
+      if (p.hits) {
+        for (const bars of p.mats) for (const rows of bars) for (const r of rows) {
+          if (r.length !== STEPS) console.warn(`pattern is not ${STEPS} steps:`, r);
+        }
+        c.compiled[id] = p.mats;
+      } else c.compiled[id] = p.mats.map((m) => (m.tune ? parseTune(m.tune, STEPS) : m.bars.map((s) => parse(s, STEPS))));
+    }
+    return c;
+  }
   const IDS = theme.figures.map((f) => f.id);
+  const songs = (theme.songs || [{ song: theme.song, parts: theme.parts }]).map(compileSong);
+  let cur = songs[0], songIdx = -1;
+  const chordAt = (i) => cur.PROG[Math.floor(i / cur.CS) % cur.PROG.length];
 
   // Everything sums into master. Phone speakers cannot play deep bass and distort trying, so
   // it is filtered out first. Then a gentle compressor, a limiter and a soft ceiling keep the
@@ -96,7 +186,7 @@ export function createEngine(ctx, theme, opts = {}) {
   };
 
   // Room
-  const room = song.room || {};
+  const room = theme.room || songs[0].song.room || {};
   const conv = ctx.createConvolver();
   {
     const n = Math.floor(sr * (room.len || 1.3));
@@ -114,7 +204,7 @@ export function createEngine(ctx, theme, opts = {}) {
   // Echo
   const echoIn = gainNode(1);
   const delay = ctx.createDelay(2);
-  delay.delayTime.value = SD * (song.echoSteps || 3);
+  delay.delayTime.value = cur.SD * (cur.song.echoSteps || 3);
   const echoLp = filter('lowpass', 2400);
   const echoFb = gainNode(0.36);
   const echoOut = gainNode(0.7);
@@ -185,7 +275,37 @@ export function createEngine(ctx, theme, opts = {}) {
     l.connect(lg); lg.connect(o.frequency);
     l.start(t); l.stop(end);
   }
-  const kit = { ctx, SD, hit, held, heldEnd, osc, tone, noise, vibrato, gainNode, filter, mtof };
+  // A recording from samples/index.js. midi: the note wanted (the nearest recording is retuned
+  // to it), 0 for an unpitched hit. o: dur (cut the note off after this long), attack, release, rate,
+  // skip (start this far into the recording, for a quicker start on bowed and blown notes).
+  function sample(dest, t, name, midi, peak, o = {}) {
+    const set = samples.sets[name];
+    if (!set) return null;
+    let best = null;
+    for (const x of set) if (x.buf && (!best || Math.abs(x.midi - midi) < Math.abs(best.midi - midi))) best = x;
+    if (!best) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = best.buf;
+    const rate = (o.rate || 1) * (midi && best.midi ? Math.pow(2, (midi - best.midi) / 12) : 1);
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    const skip = o.skip || 0;
+    const a = o.attack || (skip ? 0.012 : 0), rel = o.release ?? 0.08;
+    const full = (best.buf.duration - skip) / rate;
+    if (a > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); }
+    else g.gain.setValueAtTime(peak, t);
+    let end = t + full;
+    if (o.dur != null && Math.max(a, o.dur) + rel < full) {
+      const off = t + Math.max(a, o.dur);
+      g.gain.setValueAtTime(peak, off);
+      g.gain.linearRampToValueAtTime(0, off + rel);
+      end = off + rel;
+    }
+    src.connect(g); g.connect(dest);
+    src.start(t, skip); src.stop(end + 0.02);
+    return src;
+  }
+  const kit = { ctx, get SD() { return cur.SD; }, hit, held, heldEnd, osc, tone, noise, vibrato, gainNode, filter, mtof, sample };
 
   // ---- stock voices ----
   // Percussion: (dest, time, loudness, extra). Tuned: (dest, time, midi note, length, loudness, options).
@@ -284,35 +404,8 @@ export function createEngine(ctx, theme, opts = {}) {
   if (theme.voices) Object.assign(V, theme.voices(kit));
 
   // ---- parts ----
-  function parse(str) {
-    if (str.length !== STEPS) console.warn(`pattern is not ${STEPS} steps:`, str);
-    const at = new Array(STEPS).fill(null);
-    const hold = new Array(STEPS).fill(null);
-    for (let i = 0; i < STEPS; i++) {
-      const c = str[i];
-      if (c >= '0' && c <= '9') {
-        let len = 1;
-        while (i + len < STEPS && str[i + len] === '-') len++;
-        const n = { step: i, deg: +c, len };
-        at[i] = n;
-        for (let k = 1; k < len; k++) hold[i + k] = n;
-      }
-    }
-    return { at, hold };
-  }
-  const compiled = {};
-  for (const id of IDS) {
-    const p = theme.parts[id];
-    if (p.hits) {
-      for (const bars of p.mats) for (const rows of bars) for (const r of rows) {
-        if (r.length !== STEPS) console.warn(`pattern is not ${STEPS} steps:`, r);
-      }
-      compiled[id] = p.mats;
-    } else compiled[id] = p.mats.map((m) => m.bars.map(parse));
-  }
-
   const voices = {};
-  for (const id of IDS) voices[id] = { id, zone: -1, entered: false, seg: null, strip: makeStrip(theme.parts[id].rev ?? 0.15) };
+  for (const id of IDS) voices[id] = { id, zone: -1, entered: false, seg: null, strip: makeStrip(cur.parts[id].rev ?? 0.15) };
   const free = makeStrip(0.25); // touches on the bare table, the closing chord
 
   const vel = () => 0.88 + Math.random() * 0.2;
@@ -329,11 +422,11 @@ export function createEngine(ctx, theme, opts = {}) {
 
   // One step of one figure. Returns how long the figure should look busy, 0 if it rested.
   function playPart(v, i, t, ch) {
-    const bar = Math.floor(i / STEPS), s = i % STEPS;
-    const part = theme.parts[v.id];
+    const bar = Math.floor(i / cur.STEPS), s = i % cur.STEPS;
+    const part = cur.parts[v.id];
     const z = v.zone;
     if (part.hits) {
-      const bars = compiled[v.id][z];
+      const bars = cur.compiled[v.id][z];
       let any = false;
       for (const row of bars[bar % bars.length]) {
         const h = part.hits[row[s]];
@@ -341,25 +434,37 @@ export function createEngine(ctx, theme, opts = {}) {
         any = true;
         V[h[0]](v.seg, t, vel() * (h[2] ?? 1), h[1]);
       }
-      return any ? SD : 0;
+      return any ? cur.SD : 0;
     }
     const mat = part.mats[z];
-    const bars = compiled[v.id][z];
+    const bars = cur.compiled[v.id][z];
     const b = bars[bar % bars.length];
+    const h = b.hold[s];
     let n = b.at[s];
     // Dropped on a mat in the middle of a long note: join it now instead of waiting for the next one.
-    if (!n && v.entered && b.hold[s]) n = { deg: b.hold[s].deg, len: b.hold[s].step + b.hold[s].len - s };
+    if (!n && v.entered && h) n = { ...h, len: h.step + h.len - s };
+    // chop: a long note is struck again every so many steps.
+    if (!n && mat.chop && h && (s - h.step) % mat.chop === 0) n = { ...h, len: h.step + h.len - s };
     if (!n) return 0;
-    const dur = n.len * SD * (mat.gate ?? 0.9);
-    // ahead: a note this close before a chord change already plays the coming chord.
-    if (mat.ahead && i % CS >= CS - mat.ahead) ch = chordAt(i + CS);
-    playTuned(v.seg, t, mat, part.root, ch, n.deg, dur, vel() * (mat.vel ?? 1));
-    return Math.max(dur, SD);
+    // grid: only the notes that start on these steps (an outline of a tune).
+    if (mat.grid && n.step % mat.grid) return 0;
+    const len = mat.chop ? Math.min(n.len, mat.chop) : n.len;
+    const dur = len * cur.SD * (mat.gate ?? 0.9);
+    const vol = vel() * (mat.vel ?? 1);
+    if (n.midi != null) {
+      // a real tune: the note is written out, not counted from the chord
+      V[mat.voice](v.seg, t, n.midi + 12 * (mat.oct || 0), dur, vol, mat.opt);
+    } else {
+      // ahead: a note this close before a chord change already plays the coming chord.
+      if (mat.ahead && i % cur.CS >= cur.CS - mat.ahead) ch = chordAt(i + cur.CS);
+      playTuned(v.seg, t, mat, part.root, ch, n.deg, dur, vol);
+    }
+    return Math.max(dur, cur.SD);
   }
 
   // ---- clock ----
   let running = false, t0 = 0, stepIdx = 0, timer = 0, curStep = 0;
-  const stepTime = (i) => t0 + i * SD + (i % 2 ? SWING * SD : 0);
+  const stepTime = (i) => t0 + i * cur.SD + (i % 2 ? cur.SWING * cur.SD : 0);
 
   function doStep(i, t) {
     curStep = i;
@@ -375,7 +480,7 @@ export function createEngine(ctx, theme, opts = {}) {
   function tick() {
     if (!running) return;
     const now = ctx.currentTime;
-    if (stepTime(stepIdx) < now - 0.2) stepIdx += Math.ceil((now - stepTime(stepIdx)) / SD);
+    if (stepTime(stepIdx) < now - 0.2) stepIdx += Math.ceil((now - stepTime(stepIdx)) / cur.SD);
     let tt;
     while ((tt = stepTime(stepIdx)) < now + LOOK) {
       doStep(stepIdx, Math.max(tt, now + 0.005));
@@ -383,6 +488,9 @@ export function createEngine(ctx, theme, opts = {}) {
     }
   }
   function start() {
+    songIdx = (songIdx + 1) % songs.length;
+    cur = songs[songIdx];
+    delay.delayTime.setValueAtTime(cur.SD * (cur.song.echoSteps || 3), ctx.currentTime);
     running = true;
     t0 = ctx.currentTime + 0.06;
     stepIdx = 0;
@@ -416,7 +524,7 @@ export function createEngine(ctx, theme, opts = {}) {
       v.entered = true;
       const mat = theme.mats[zone];
       v.strip.echoSend.gain.setTargetAtTime(mat.echo || 0, now, 0.03);
-      v.strip.revSend.gain.setTargetAtTime(mat.rev ?? theme.parts[id].rev ?? 0.15, now, 0.03);
+      v.strip.revSend.gain.setTargetAtTime(mat.rev ?? cur.parts[id].rev ?? 0.15, now, 0.03);
     }
   }
   function setPan(id, pan) {
@@ -426,7 +534,7 @@ export function createEngine(ctx, theme, opts = {}) {
 
   // The figure's own sound, once, when it is touched.
   function hello(id) {
-    const part = theme.parts[id];
+    const part = cur.parts[id];
     const h = part.hello;
     if (!h) return;
     const d = voices[id].strip.input;
@@ -438,26 +546,26 @@ export function createEngine(ctx, theme, opts = {}) {
       }
       return;
     }
-    const ch = running ? chordAt(curStep) : PROG[0];
+    const ch = running ? chordAt(curStep) : cur.PROG[0];
     for (const [deg, at, dur] of h.notes) playTuned(d, t + at, h, part.root, ch, deg, dur, h.vel ?? 0.9);
   }
 
   // A touch on the bare table: one quiet note, higher towards the right.
   function tok(x01) {
-    const k = theme.tok;
+    const k = cur.def.tok || theme.tok;
     const i = Math.max(0, Math.min(k.notes.length - 1, Math.floor(x01 * k.notes.length)));
     if (free.pan) free.pan.pan.setTargetAtTime(x01 * 1.2 - 0.6, ctx.currentTime, 0.01);
     V[k.voice](free.input, ctx.currentTime + 0.01, k.notes[i], 0.3, k.vel ?? 0.55);
   }
   function chime() {
-    const k = theme.chime;
+    const k = cur.def.chime || theme.chime;
     const t = ctx.currentTime + 0.03;
     k.notes.forEach((m, i) => V[k.voice](free.input, t + i * k.gap, m, 0.3, k.vel ?? 0.8));
   }
   // The closing chord. Returns when the clapping should start.
   function tada(at) {
     if (free.pan) free.pan.pan.setTargetAtTime(0, ctx.currentTime, 0.01);
-    return theme.ending.play(V, free.input, at || ctx.currentTime + 0.03);
+    return (cur.def.ending || theme.ending).play(V, free.input, at || ctx.currentTime + 0.03);
   }
 
   // ---- applause ----
@@ -534,8 +642,12 @@ export function createEngine(ctx, theme, opts = {}) {
   }
 
   return {
-    ctx, SD, STEPS, start, stop, setVoice, setPan, hello, tok, chime, tada, applause, hush, prepare, doStep,
+    ctx, start, stop, setVoice, setPan, hello, tok, chime, tada, applause, hush, prepare, doStep,
     isRunning: () => running,
+    bpm: () => cur.song.bpm,
+    songCount: songs.length,
+    // The next start() plays song i (for testing; normally the songs just take turns).
+    cue: (i) => { songIdx = i - 1; cur = songs[i]; },
     now: () => ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0),
     resume: () => { if (ctx.state !== 'running' && ctx.resume) ctx.resume().catch(() => {}); },
     suspend: () => { if (ctx.state === 'running' && ctx.suspend) ctx.suspend().catch(() => {}); },

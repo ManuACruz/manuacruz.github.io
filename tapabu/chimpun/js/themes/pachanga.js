@@ -1,111 +1,90 @@
-// Theme: salsa (Pachanga). Six tropical animals on a turquoise table, a dance song with no
-// swing. One bar holds a whole clave (two short measures), so every pattern stays lined up
-// with it; the chord changes twice a bar. Mats: palm (son, on the beat), pineapple
-// (cha-cha-chá), shell (bolero, slow, with echo), chili (mambo, fast and full).
+// Theme: salsa (Pachanga). Six tropical animals on a turquoise table play "El Manisero" (The
+// Peanut Vendor, Moisés Simons, 1928; public domain since 2026) with recorded instruments.
+// The parrot's trumpet plays the song's tune note for note; the toucan's piano and the
+// flamingo's bass play its famous two-bar riff. One bar here holds a whole clave (two bars of
+// the printed music), so every pattern stays lined up with it; the chord changes twice a bar.
+// Mats: palm (as written), pineapple (cha-cha-chá), shell (bolero, soft, with echo), chili (mambo).
 
-import { INK, TONGUE, icon, cut, shape, brush, dab } from '../art.js?v=5';
+import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=6';
 
 // ---------- figures ----------
-// Hand-cut, hand-painted, like the band: nothing mirrored, no perfect circles.
-const mouthOpen = (pts, tongue) => `<g class="m1">${shape(pts, INK)}${shape(tongue, TONGUE)}</g>`;
+const tri = (d, c, cls = '') => `<path ${cls ? `class="${cls}" ` : ''}d="${d}" fill="${c}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
+const dots = (pts, r, c) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join('');
 
-const monkey = cut('monkey',
-  [[18, 60], [9, 57], [4, 46], [8, 36], [17, 33], [23, 38], [27, 26], [37, 17], [50, 14], [63, 16], [73, 25], [78, 37],
-   [84, 31], [93, 35], [96, 46], [91, 56], [82, 60], [84, 71], [77, 82], [64, 90], [50, 92], [35, 90], [23, 82], [17, 71]],
+const FACE = '#f1d2a4';
+const monkey = wrap('monkey',
+  `<circle cx="13" cy="48" r="13"/><circle cx="87" cy="48" r="13"/><ellipse cx="50" cy="54" rx="35" ry="36"/>`,
   '#9a6238',
-  shape([[9, 46], [12, 39], [18, 39], [20, 47], [15, 53]], '#e8b98a') +
-  shape([[81, 46], [83, 38], [89, 38], [92, 46], [87, 53]], '#e8b98a') +
-  brush([[43, 17], [48, 23], [53, 15]], 3.4, '#7a4a26') + brush([[52, 18], [57, 22], [61, 17]], 2.8, '#7a4a26') +
-  shape([[26, 50], [28, 37], [38, 31], [49, 36], [60, 30], [71, 36], [74, 49], [70, 60], [76, 72], [66, 84], [50, 87], [34, 84], [24, 72], [30, 60]], '#f1d2a4') +
-  dab(38, 47, 3.6, 4.3, -6) + dab(62, 46, 3.8, 4.5, 5) +
-  brush([[32, 39.5], [37, 37.5], [42.5, 39]], 2.2, '#7a4a26') + brush([[57, 38.5], [62.5, 36.6], [68, 38.5]], 2.2, '#7a4a26') +
-  dab(46.3, 61.5, 1.3, 1.9, -8) + dab(53.6, 61, 1.4, 2, 8) +
-  brush([[35, 70.5], [42, 77], [50, 78.5], [58, 77], [65, 69.5]], 3, INK, 'm0') +
-  mouthOpen([[37, 70], [50, 68], [63, 69.5], [61, 80], [50, 84.5], [39, 80]], [[44, 80], [50, 78], [56, 80], [54, 83.5], [46, 83.5]]) +
-  brush([[27, 64], [30, 67.5], [34, 67]], 4.2, '#f2a58f', '', 0.7) + brush([[66, 66.5], [70, 67], [73, 63.5]], 4.2, '#f2a58f', '', 0.7));
+  `${dots([[13, 48], [87, 48]], 7, '#e8b98a')}
+<ellipse cx="50" cy="54" rx="35" ry="36" fill="#9a6238"/>
+${line('M45 20 q5 7 10 -1', 2.8, '#7a4a26')}
+<circle cx="37" cy="46" r="15" fill="${FACE}"/><circle cx="63" cy="46" r="15" fill="${FACE}"/><ellipse cx="50" cy="68" rx="24" ry="18" fill="${FACE}"/>
+${dots([[46.5, 62], [53.5, 62]], 1.5, INK)}
+${line('M38 70 Q50 81 62 70', 2.8, INK, 'm0')}
+<g class="m1"><path d="M38 69 Q50 89 62 69 Z" fill="${INK}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="50" cy="77.5" rx="6" ry="3" fill="${TONGUE}"/></g>
+${eye(38, 47)}${eye(62, 47)}${cheek(27, 64)}${cheek(73, 64)}`);
 
-const crab = cut('crab',
-  [[14, 66], [17, 54], [20, 44], [9, 38], [5, 26], [10, 15], [21, 11], [25, 19], [20, 25], [29, 22], [33, 31], [29, 41],
-   [34, 44], [35, 36], [40, 30], [46, 33], [50, 40], [54, 33], [60, 29], [66, 35], [66, 43], [71, 41], [67, 31], [71, 22],
-   [80, 25], [75, 19], [79, 11], [90, 14], [95, 25], [92, 37], [81, 44], [83, 54], [86, 66], [82, 78], [68, 87], [50, 89], [32, 87], [18, 78]],
+const crab = wrap('crab',
+  `<circle cx="17" cy="24" r="14"/><circle cx="83" cy="24" r="14"/>
+<ellipse cx="24" cy="44" rx="6" ry="13" transform="rotate(-22 24 44)"/><ellipse cx="76" cy="44" rx="6" ry="13" transform="rotate(22 76 44)"/>
+<circle cx="40" cy="38" r="10"/><circle cx="60" cy="38" r="10"/><ellipse cx="50" cy="65" rx="39" ry="25"/>`,
   '#ef5d48',
-  shape([[26, 75], [38, 69], [50, 71], [62, 69], [74, 75], [66, 85], [50, 88], [34, 85]], '#f8937c') +
-  brush([[10, 30], [12, 21], [19, 16]], 4, '#f8937c', '', 0.8) + brush([[90, 30], [89, 21], [83, 16]], 4, '#f8937c', '', 0.8) +
-  brush([[20, 25], [15, 27]], 2.4, '#b83a2a') + brush([[80, 25], [85, 27]], 2.4, '#b83a2a') +
-  brush([[17, 62], [22, 68], [28, 70]], 3, '#c9412f') + brush([[16, 70], [21, 76], [27, 78]], 2.8, '#c9412f') +
-  brush([[83, 61], [78, 67], [72, 69.5]], 3, '#c9412f') + brush([[84, 70], [79, 76], [73, 78]], 2.8, '#c9412f') +
-  shape([[35.5, 38], [37, 32], [43, 31], [46, 37], [42, 42], [37, 41.5]], '#fffdf4') +
-  shape([[54.5, 37], [56.5, 31], [63, 30.5], [65.5, 36.5], [62, 41.5], [56, 41]], '#fffdf4') +
-  dab(41.3, 36.8, 2.4, 3) + dab(59.8, 36, 2.6, 3.2) +
-  dab(30, 56, 1.6, 1.3, 0, '#c9412f') + dab(70.5, 55, 1.7, 1.4, 0, '#c9412f') + dab(50, 49, 1.5, 1.2, 0, '#c9412f') +
-  brush([[40, 58], [45, 63.5], [50, 64.5], [55, 63.5], [60, 57.5]], 2.8, INK, 'm0') +
-  mouthOpen([[41, 57.5], [50, 56], [59, 57], [58, 65], [50, 68.5], [42, 65]], [[45.5, 65], [50, 63.5], [54.5, 65], [53, 67.6], [47, 67.6]]));
+  `<path d="M17 24 L5 12 L21 9 Z" fill="#b83a2a"/><path d="M83 24 L95 12 L79 9 Z" fill="#b83a2a"/>
+<ellipse cx="50" cy="65" rx="39" ry="25" fill="#ef5d48"/>
+<ellipse cx="50" cy="77" rx="25" ry="10.5" fill="#f8937c"/>
+${line('M15 62 l7 5 M17 71 l7 5 M85 62 l-7 5 M83 71 l-7 5', 3, '#c9412f')}
+${dots([[40, 38], [60, 38]], 7.5, '#fff')}
+${eye(40, 38.6, 4)}${eye(60, 38.6, 4)}
+${line('M41 60 Q50 68 59 60', 2.8, INK, 'm0')}
+<g class="m1"><ellipse cx="50" cy="63" rx="6.5" ry="6" fill="${INK}"/><ellipse cx="50" cy="66" rx="3.6" ry="2.3" fill="${TONGUE}"/></g>
+${cheek(28, 63)}${cheek(72, 63)}`);
 
-const flamingo = cut('flamingo',
-  [[17, 36], [20, 27], [27, 19], [31, 11], [40, 6], [50, 9], [54, 18], [51, 27], [47, 36], [49, 46], [56, 50], [70, 49],
-   [84, 56], [92, 68], [86, 81], [72, 89], [55, 91], [40, 87], [31, 77], [32, 64], [36, 54], [35, 44], [36, 34], [32, 30], [26, 33], [22, 39]],
+const flamingo = wrap('flamingo',
+  `<circle cx="50" cy="30" r="22"/><rect x="42" y="44" width="16" height="32" rx="8"/><ellipse cx="50" cy="78" rx="32" ry="16"/>`,
   '#ff8eb1',
-  shape([[51, 63], [64, 56], [81, 61], [87, 71], [76, 81], [59, 80]], '#f5689a') +
-  brush([[58, 66], [66, 70], [76, 68]], 2.4, '#ffc2d6') + brush([[60, 73], [68, 76], [77, 74.5]], 2.2, '#ffc2d6') +
-  brush([[41, 38], [41.5, 47], [40, 58], [38, 70]], 4, '#ffb4cc', '', 0.8) +
-  brush([[84, 62], [91, 60]], 3, '#f5689a') + brush([[86, 72], [93, 73]], 3, '#f5689a') +
-  shape([[30, 20], [34, 29], [28, 34], [22, 40.5], [15, 37.5], [18.5, 28], [25, 21]], '#fff3df') +
-  shape([[15, 37.5], [18, 30.5], [24, 33.5], [22, 40.5]], INK) +
-  brush([[19.5, 35.5], [26, 31.5], [31.5, 29]], 1.5, '#c2a078', 'm0') +
-  shape([[18, 36.5], [25, 31.5], [31.5, 28.5], [31, 32.5], [24.5, 36.5]], '#7a2d1a', 'm1') +
-  dab(41, 17, 2.7, 3.2, -6) +
-  brush([[37, 11.5], [41, 9.8], [45.5, 11.3]], 1.8, '#e0557f'));
+  `<ellipse cx="26" cy="78" rx="9" ry="12" transform="rotate(24 26 78)" fill="#f5689a"/><ellipse cx="74" cy="78" rx="9" ry="12" transform="rotate(-24 74 78)" fill="#f5689a"/>
+${line('M46.5 56 V68', 3, '#ffb4cc')}
+<path class="m1" d="M45 52 Q50 63 55 52 Z" fill="#7a2d1a" stroke="#7a2d1a" stroke-width="2" stroke-linejoin="round"/>
+<path d="M41 33 Q50 28 59 33 L56 50 Q50 58 44 50 Z" fill="#fff3df"/>
+<path d="M45 44 H55 L56 50 Q50 58 44 50 Z" fill="${INK}"/>
+${eye(37, 27)}${eye(63, 27)}${cheek(31, 38, 4.6)}${cheek(69, 38, 4.6)}`);
 
-const toucan = cut('toucan',
-  [[14, 58], [15, 40], [21, 25], [32, 15], [45, 12], [55, 17], [68, 17], [82, 22], [92, 32], [96, 44], [92, 50],
-   [82, 48], [68, 47], [58, 46], [62, 58], [63, 72], [57, 84], [46, 91], [32, 92], [20, 85], [14, 72]],
+const toucan = wrap('toucan',
+  `<ellipse cx="38" cy="58" rx="27" ry="34"/><path d="M50 22 Q92 14 97 46 Q78 52 52 47 Z"/>`,
   '#2c2832',
-  shape([[38, 41], [50, 36], [57, 45], [60, 58], [53, 67], [43, 63], [36, 51]], '#fff6dd') +
-  brush([[40, 61], [47, 66], [55, 64.5]], 3, '#ffd23f') +
-  shape([[53, 19], [68, 16], [82, 21], [93, 32], [97, 44], [93, 51], [82, 49], [68, 48], [56, 47], [51, 33]], '#ffab2e') +
-  brush([[56, 21.5], [70, 19.5], [83, 25], [92, 35]], 4.2, '#ffe066') +
-  shape([[88, 30], [97, 41], [96, 49], [90, 51], [86, 40]], '#e8453a') +
-  brush([[54, 34.5], [69, 34.5], [83, 37.5], [91, 42.5]], 1.9, '#a85a10', 'm0') +
-  shape([[54, 32.5], [72, 33.5], [91, 41], [72, 41.5], [55, 39.5]], '#5a1f14', 'm1') +
-  shape([[35, 28.5], [38, 22.5], [44.5, 21.5], [48.5, 27], [46, 33.5], [39, 34]], '#63c3e6') +
-  dab(42.2, 28, 2.7, 3.2, 4) +
-  brush([[19, 50], [22, 66], [32, 80]], 8, '#47414f') + brush([[24, 54], [28, 66]], 2, '#6a6276') +
-  shape([[33, 84], [44, 82], [50, 88], [43, 92.5], [33, 92]], '#e8453a'));
+  `<ellipse cx="22" cy="64" rx="8" ry="18" transform="rotate(12 22 64)" fill="#47414f"/>
+<ellipse cx="46" cy="53" rx="13" ry="16" fill="#fff6dd"/>
+<ellipse cx="40" cy="88" rx="10" ry="4.5" fill="#e8453a"/>
+<path d="M50 22 Q92 14 97 46 Q78 52 52 47 Z" fill="#ffab2e"/>
+<path d="M51 24 Q88 17 95 40 Q84 25 52 30 Z" fill="#ffe066"/>
+<path d="M90 30 Q97 38 97 46 Q92 48 88 47 Q92 40 90 30 Z" fill="#e8453a"/>
+${line('M53 38 Q76 37 93 43.5', 1.9, '#a85a10', 'm0')}
+<path class="m1" d="M53 36 Q76 34.5 93 42.5 Q76 42.5 54 41 Z" fill="#5a1f14"/>
+<circle cx="40" cy="31" r="8.2" fill="#63c3e6"/>
+${eye(40, 31, 4.6)}`);
 
-const parrot = cut('parrot',
-  [[16, 70], [14, 54], [18, 38], [26, 24], [38, 15], [46, 13], [48, 6], [54, 4], [57, 10], [55, 14], [66, 17], [77, 26],
-   [84, 40], [87, 55], [85, 70], [78, 83], [64, 91], [50, 93], [36, 91], [22, 83]],
+const parrot = wrap('parrot',
+  `<ellipse cx="43" cy="17" rx="5.5" ry="11" transform="rotate(-22 43 17)"/><ellipse cx="57" cy="17" rx="5.5" ry="11" transform="rotate(22 57 17)"/><ellipse cx="50" cy="14" rx="5.5" ry="12"/><circle cx="50" cy="57" r="36"/>`,
   '#e8473c',
-  brush([[50, 15], [51, 8], [54.5, 6.5]], 2.6, '#f77a6c') +
-  brush([[16, 60], [19, 74], [29, 86]], 8.5, '#ffd23f') + brush([[14.5, 71], [20, 81], [29, 89]], 5, '#3f8fe0') +
-  brush([[85, 60], [82, 74], [72, 86]], 8.5, '#ffd23f') + brush([[86, 72], [80, 82], [71, 89.5]], 5, '#3f8fe0') +
-  brush([[40, 78], [43, 81.5], [46, 78]], 2, '#c2332a') + brush([[54, 78.5], [57, 82], [60, 78.5]], 2, '#c2332a') + brush([[47, 85], [50, 88.5], [53, 85]], 2, '#c2332a') +
-  shape([[23, 45], [28, 35], [40, 33.5], [45.5, 43], [41, 54], [30, 55]], '#fff8ee') +
-  shape([[55, 43], [60.5, 33.5], [72, 34], [78, 44], [72.5, 55], [60, 54]], '#fff8ee') +
-  brush([[27, 49], [32, 51.5]], 1.3, '#e8a59c') + brush([[28, 44.5], [32, 46.5]], 1.3, '#e8a59c') +
-  brush([[73.5, 49], [68.5, 51.5]], 1.3, '#e8a59c') + brush([[72.5, 44.5], [68.5, 46.5]], 1.3, '#e8a59c') +
-  dab(36, 44, 3.2, 3.8, -4) + dab(65.5, 43.5, 3.4, 4, 4) +
-  `<g class="m0">${shape([[44, 61], [50, 64.5], [57, 61], [54.5, 69.5], [50, 71.5], [45.5, 69.5]], '#3b2a1f')}</g>` +
-  `<g class="m1">${shape([[43, 62], [50, 66], [58, 62], [56.5, 76], [50, 79.5], [43.5, 76]], '#3b2a1f')}${shape([[46.5, 71], [50, 69.5], [53.5, 71], [52.5, 75.5], [47.5, 75.5]], TONGUE)}</g>` +
-  shape([[40.5, 48.5], [50, 44], [60.5, 48], [58.5, 59], [51.5, 68], [47, 64.5], [42.5, 58.5]], '#f7e9c8') +
-  shape([[47, 61], [51.5, 68], [55, 62.5], [51.5, 60]], '#b9a27a'));
+  `<ellipse cx="17" cy="62" rx="7" ry="15" transform="rotate(14 17 62)" fill="#ffd23f"/><ellipse cx="83" cy="62" rx="7" ry="15" transform="rotate(-14 83 62)" fill="#ffd23f"/>
+<ellipse cx="18" cy="72" rx="4.5" ry="9" transform="rotate(20 18 72)" fill="#3f8fe0"/><ellipse cx="82" cy="72" rx="4.5" ry="9" transform="rotate(-20 82 72)" fill="#3f8fe0"/>
+${line('M41 80 q3 3.5 6 0 M53 80 q3 3.5 6 0 M47 86.5 q3 3.5 6 0', 2, '#c2332a')}
+${dots([[36, 47], [64, 47]], 12.5, '#fff8ee')}
+${tri('M44.5 62 H55.5 L50 70 Z', '#3b2a1f', 'm0')}
+<g class="m1">${tri('M44 65 H56 L50 77 Z', '#3b2a1f')}<ellipse cx="50" cy="69" rx="3" ry="2.2" fill="${TONGUE}"/></g>
+<path d="M40 53 Q50 44 60 53 Q58 63 50 67.5 Q42 63 40 53 Z" fill="#f7e9c8"/>
+${eye(36, 47)}${eye(64, 47)}`);
 
-const pelican = cut('pelican',
-  [[14, 50], [22, 40], [20, 26], [27, 14], [39, 7], [50, 5], [62, 7], [73, 14], [80, 26], [78, 40], [86, 50], [93, 64],
-   [90, 78], [78, 86], [66, 88], [60, 95], [50, 98], [40, 95], [34, 88], [22, 86], [10, 78], [7, 64]],
+const pelican = wrap('pelican',
+  `<ellipse cx="14" cy="64" rx="10" ry="18" transform="rotate(16 14 64)"/><ellipse cx="86" cy="64" rx="10" ry="18" transform="rotate(-16 86 64)"/>
+<ellipse cx="50" cy="64" rx="34" ry="26"/><circle cx="50" cy="28" r="23"/><rect x="37" y="30" width="26" height="66" rx="13"/>`,
   '#fbf4e6',
-  brush([[10, 60], [13, 74], [23, 83]], 7, '#e2d6bf') + brush([[18, 58], [22, 70], [29, 78]], 3, '#efe6d2') +
-  brush([[90, 61], [87, 74], [77, 83]], 7, '#e2d6bf') + brush([[82, 58], [78, 70], [71, 78]], 3, '#efe6d2') +
-  brush([[36, 12], [50, 8.5], [64, 12]], 4, '#ffe9a8', '', 0.8) +
-  shape([[37, 36], [50, 33], [63, 36.5], [67, 56], [69, 74], [62, 90], [50, 97], [38, 90], [31, 74], [33, 56]], '#ffc94a') +
-  `<g class="m1">${shape([[34.5, 62], [42.5, 66], [43, 84], [40, 90], [33.5, 76]], '#b0531a')}${shape([[65.5, 62], [57.5, 66], [57, 84], [60, 90], [66.5, 76]], '#b0531a')}</g>` +
-  brush([[35, 60], [36, 74], [41, 86]], 1.6, '#e0a02a', 'm0') + brush([[65, 60], [64.5, 74], [59.5, 86]], 1.6, '#e0a02a', 'm0') +
-  shape([[42, 35], [50, 33], [58.5, 35.5], [57.5, 60], [54.5, 84], [50, 90.5], [46, 84], [43, 60]], '#ff9a2e') +
-  brush([[50, 38], [50.5, 60], [50, 82]], 1.6, '#d9741d') +
-  dab(50, 88.5, 2.6, 2.1, 0, '#e8553a') +
-  dab(37, 25.5, 3.2, 3.9, -5) + dab(63, 24.5, 3.4, 4.1, 5) +
-  brush([[32, 19], [37, 17.3], [42, 18.8]], 2, '#c9b890') + brush([[58, 18], [63, 16.4], [68, 18.2]], 2, '#c9b890') +
-  brush([[25, 34], [29, 37], [33, 36]], 4, '#f8c6cf', '', 0.7) + brush([[67, 36.5], [71, 37], [75, 33.5]], 4, '#f8c6cf', '', 0.7));
+  `<ellipse cx="14" cy="64" rx="6" ry="13" transform="rotate(16 14 64)" fill="#e2d6bf"/><ellipse cx="86" cy="64" rx="6" ry="13" transform="rotate(-16 86 64)" fill="#e2d6bf"/>
+<ellipse cx="50" cy="64" rx="34" ry="26" fill="#fbf4e6"/><circle cx="50" cy="28" r="23" fill="#fbf4e6"/>
+<rect x="37" y="34" width="26" height="62" rx="13" fill="#ffc94a"/>
+<ellipse class="m1" cx="50" cy="86" rx="9.5" ry="7" fill="#b0531a"/>
+<rect x="44" y="32" width="12" height="51" rx="6" fill="#ff9a2e"/><circle cx="50" cy="80" r="3" fill="#e8553a"/>
+${eye(37, 26)}${eye(63, 26)}${cheek(28, 37, 4.6)}${cheek(72, 37, 4.6)}`);
 
 // ---------- mats ----------
 const palmIcon = icon(`<path d="M45 92 C45 68 49 54 55 41 L62 44 C57 56 55 70 56 92 Z"/>
@@ -119,6 +98,25 @@ const shellIcon = (c) => icon(`<path d="M50 88 L10 46 C12 16 88 16 90 46 Z"/><re
 <path d="M50 84 L24 34 M50 84 L38 25 M50 84 L50 22 M50 84 L62 25 M50 84 L76 34" stroke="${c}" stroke-width="3" stroke-linecap="round" fill="none"/>`);
 const chiliIcon = icon(`<path d="M34 30 C20 50 30 80 72 90 C82 92 87 86 81 82 C58 74 52 54 55 36 C50 26 40 24 34 30 Z"/>
 <path d="M46 28 C46 18 52 12 60 12" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/>`);
+
+// ---------- El Manisero ----------
+// From the 1930 Marks edition, in G. A step is an eighth note of the print, and a bar here is
+// two printed bars: the first half on G, the second on D7.
+// The tune (printed bars 9 to 24): "¡Maní!" twice, the vendor's call, the riff, "Que sabrosito".
+const RIFF_HI = 'r:2 G5:2 D5:2 E5:2 r:2 F#5:1 E5:2 E5:1 D5:2';
+const TUNE = [
+  'r:2 B4:2 D5:12',
+  'r:2 B4:2 D5:12',
+  'r:2 B4:1 C5:1 D5:1 E5:1 D5:1 C#5:1 D5:2 D5:1 C5:2 C5:1 B4:2',
+  'r:2 G4:1 A4:1 B4:1 C5:1 D5:1 B4:1 D5:2 A4:1 C5:2 B4:1 G4:2',
+  RIFF_HI,
+  RIFF_HI,
+  'r:2 D4:2 E4:2 G4:1 A4:2 A4:2 C5:2 B4:1 G4:2',
+  'r:2 D4:2 E4:2 G4:1 A4:2 A4:2 C5:2 B4:1 D5:2',
+];
+// The two-bar riff the song is known by, as the piano plays it, and the bass under it.
+const RIFF = ['r:2 G4:2 D4:2 E4:2 r:2 F#4:1 E4:2 E4:1 D4:2'];
+const BASS = ['G2:2 r:4 D2:2 A2:2 r:4 D2:2'];
 
 export default {
   id: 'pachanga',
@@ -135,7 +133,7 @@ export default {
   mats: [
     { id: 'palm', color: '#8fd45c', deep: '#5fae35', icon: palmIcon },
     { id: 'pineapple', color: '#ffd04a', deep: '#e0a62a', icon: pineIcon('#ffd04a') },
-    { id: 'shell', color: '#ff93b4', deep: '#e0648b', echo: 0.42, rev: 0.45, icon: shellIcon('#ff93b4') },
+    { id: 'shell', color: '#ff93b4', deep: '#e0648b', echo: 0.38, rev: 0.45, icon: shellIcon('#ff93b4') },
     { id: 'chili', color: '#f0553f', deep: '#c43424', icon: chiliIcon },
   ],
 
@@ -154,57 +152,43 @@ export default {
     colors: ['#ff5d48', '#ffd04a', '#8fd45c', '#2bb5b2', '#ff93b4', '#ff9d3f', '#ffffff'],
   },
 
+  // Recordings this theme plays (sets in samples/index.js).
+  samples: ['conga_open', 'tumba_open', 'quinto_open', 'conga_mute', 'bongo_hi', 'claves', 'bell_lo', 'bell_hi',
+    'guiro_long', 'guiro_short', 'shake_down', 'shake_up', 'bass', 'piano', 'trumpet', 'trombone'],
+
   song: {
     bpm: 88, stepsPerBeat: 4, beatsPerBar: 4, swing: 0, echoSteps: 3,
     chordSteps: 8, // two chords a bar
     room: { len: 1.1, level: 0.5 },
+    key: { tonic: 7, minor: false }, // G major: digits count the key's seven notes from the chord's root
     prog: [
-      { mel: 60, bass: 48, min: false }, // C
-      { mel: 53, bass: 41, min: false }, // F
-      { mel: 55, bass: 43, min: false }, // G
-      { mel: 53, bass: 41, min: false }, // F
-      { mel: 57, bass: 45, min: true },  // Am
-      { mel: 53, bass: 41, min: false }, // F
-      { mel: 55, bass: 43, min: false }, // G
-      { mel: 55, bass: 43, min: false }, // G
+      { mel: 55, bass: 43 }, // G
+      { mel: 62, bass: 50 }, // D7
     ],
   },
 
   voices: (k) => {
+    const DRUM = { open: ['conga_open', 0.8], low: ['tumba_open', 0.85], hi: ['quinto_open', 0.8], slap: ['bongo_hi', 0.6], heel: ['conga_mute', 0.4] };
     const v = {
-      // kind: 'open' a ringing tone, 'low' the big drum, 'slap' a sharp crack, 'heel' a soft tap
+      // kind: 'open' the middle drum ringing, 'low' the big drum, 'hi' the small one, 'slap' a sharp
+      // crack, 'heel' a soft thud
       conga(d, t, vol, kind = 'open') {
-        if (kind === 'slap') {
-          k.noise(d, t, 0.5 * vol, 0.05, 'bandpass', 2600, 1.4, 0.001);
-          k.tone(d, 'triangle', 520, t, 0.25 * vol, 0.04, 0.001, 420, 0.03);
-        } else if (kind === 'heel') {
-          k.tone(d, 'sine', 175, t, 0.3 * vol, 0.07, 0.003, 135, 0.04);
-          k.noise(d, t, 0.06 * vol, 0.03, 'lowpass', 700, 0.7, 0.002);
-        } else {
-          const f = kind === 'low' ? 165 : 245;
-          k.tone(d, 'sine', f * 1.12, t, 0.7 * vol, kind === 'low' ? 0.34 : 0.26, 0.002, f, 0.04);
-          k.tone(d, 'sine', f * 2.2, t, 0.12 * vol, 0.08, 0.002);
-          k.noise(d, t, 0.12 * vol, 0.025, 'bandpass', 1500, 1, 0.001);
-        }
+        const [name, gain] = DRUM[kind];
+        k.sample(d, t, name, 0, gain * vol);
       },
       clave(d, t, vol) {
-        k.tone(d, 'sine', 2350, t, 0.34 * vol, 0.07, 0.001);
-        k.tone(d, 'sine', 5350, t, 0.06 * vol, 0.03, 0.001);
-        k.noise(d, t, 0.1 * vol, 0.006, 'highpass', 3000, 0.7, 0.001);
+        k.sample(d, t, 'claves', 0, 0.8 * vol);
       },
-      // cowbell: two rough tones through a narrow band. open rings on.
+      // cowbell: open is the low, ringing end
       bell(d, t, vol, open) {
-        const dec = open ? 0.3 : 0.1;
-        const g = k.hit(d, t, 0.001, 0.3 * vol, dec);
-        const bp = k.filter('bandpass', 760, 2.2);
-        bp.connect(g);
-        k.osc('square', 545, t, t + dec + 0.05, bp);
-        k.osc('square', 818, t, t + dec + 0.05, bp);
+        k.sample(d, t, open ? 'bell_lo' : 'bell_hi', 0, 0.5 * vol);
       },
-      // a scraped gourd: a row of tiny ticks. long is the slow scrape.
+      // a scraped gourd: the long scrape, or a short tap
       guiro(d, t, vol, long) {
-        const n = long ? 10 : 3;
-        for (let i = 0; i < n; i++) k.noise(d, t + i * 0.017, (0.6 + 0.3 * (i / n)) * vol, 0.012, 'bandpass', 3400 + i * 90, 3, 0.002);
+        k.sample(d, t, long ? 'guiro_long' : 'guiro_short', 0, 0.42 * vol);
+      },
+      maraca(d, t, vol, down) {
+        k.sample(d, t, down ? 'shake_down' : 'shake_up', 0, (down ? 0.42 : 0.32) * vol);
       },
       // someone in the crowd whistles: up, and up again
       whistle(d, t, vol) {
@@ -214,56 +198,23 @@ export default {
         o.frequency.setValueAtTime(1700, t + 0.25);
         o.frequency.exponentialRampToValueAtTime(3000, t + 0.5);
       },
-      // a round, thumpy bass that rings on after it is plucked
+      // plucked double bass; it rings on by itself
       baby(d, t, midi, dur, vol) {
-        const f = k.mtof(midi);
-        k.tone(d, 'sine', f * 1.06, t, 0.5 * vol, 0.5, 0.006, f, 0.04);
-        k.tone(d, 'triangle', f * 2, t, 0.1 * vol, 0.22, 0.006);
-        const g = k.hit(d, t, 0.004, 0.22 * vol, 0.14);
-        const lp = k.filter('lowpass', 600, 0.8);
-        lp.connect(g);
-        k.osc('sawtooth', f, t, t + 0.2, lp);
+        k.sample(d, t, 'bass', midi, 0.55 * vol);
       },
-      piano(d, t, midi, dur, vol) {
-        const f = k.mtof(midi);
-        const dec = Math.min(0.7, 0.5 * Math.pow(330 / f, 0.35));
-        const end = t + dec + 0.05;
-        const g = k.hit(d, t, 0.003, 0.2 * vol, dec);
-        const lp = k.filter('lowpass', Math.min(6000, f * 6), 0.5);
-        lp.connect(g);
-        k.osc('sawtooth', f, t, end, lp).detune.value = -5;
-        k.osc('sawtooth', f, t, end, lp).detune.value = 6;
-        k.tone(d, 'triangle', f, t, 0.18 * vol, dec * 1.2, 0.003);
+      // oct: doubled an octave higher, the way a montuno is played
+      piano(d, t, midi, dur, vol, o = {}) {
+        const cut = { dur: Math.max(dur, 0.3), release: 0.3 };
+        k.sample(d, t, 'piano', midi, 0.25 * vol, cut);
+        if (o.oct) k.sample(d, t, 'piano', midi + 12, 0.18 * vol, cut);
       },
-      // brass: the tone opens up as the note starts. mute: thin and far away.
+      // soft: quieter, with a gentler start
       trumpet(d, t, midi, dur, vol, o = {}) {
-        const f = k.mtof(midi);
-        const a = 0.025, rel = 0.07;
-        const len = Math.max(0.09, dur);
-        const end = k.heldEnd(t, a, len, rel);
-        const g = k.held(d, t, a, (o.mute ? 0.2 : 0.23) * vol, len, rel, 0.8);
-        const lp = k.filter('lowpass', f * 1.5, 1.2);
-        lp.frequency.setValueAtTime(f * 1.5, t);
-        lp.frequency.linearRampToValueAtTime(f * (o.mute ? 2.6 : 5), t + 0.05);
-        lp.frequency.setTargetAtTime(f * (o.mute ? 2 : 3.2), t + 0.05, 0.12);
-        if (o.mute) { const hp = k.filter('highpass', 900, 0.7); lp.connect(hp); hp.connect(g); } else lp.connect(g);
-        const main = k.osc('sawtooth', f * 0.97, t, end, lp, f, 0.03);
-        if (len > 0.3) k.vibrato(main, f, t, end, 5.5, 0.007, 0.25);
+        k.sample(d, t, 'trumpet', midi, (o.soft ? 0.3 : 0.42) * vol, { dur, attack: o.soft ? 0.07 : 0, release: o.soft ? 0.25 : 0.1 });
       },
-      // a row of trombones: long chords or short stabs. hi: soft and far away.
+      // a row of trombones. hi: soft, swelling in.
       bones(d, t, midis, dur, vol, o = {}) {
-        const stab = dur < 0.3;
-        const a = o.hi ? 0.2 : stab ? 0.015 : 0.05;
-        const rel = o.hi ? 0.4 : stab ? 0.08 : 0.12;
-        const end = k.heldEnd(t, a, dur, rel);
-        const g = k.held(d, t, a, (o.hi ? 0.07 : stab ? 0.1 : 0.07) * vol, dur, rel, 0.85);
-        const top = o.hi ? 1500 : stab ? 2200 : 1400;
-        const lp = k.filter('lowpass', 500, 0.9);
-        lp.frequency.setValueAtTime(500, t);
-        lp.frequency.linearRampToValueAtTime(top, t + a + 0.03);
-        lp.frequency.setTargetAtTime(top * 0.7, t + a + 0.03, 0.15);
-        lp.connect(g);
-        for (const m of midis) for (const det of [-6, 6]) k.osc('sawtooth', k.mtof(m), t, end, lp).detune.value = det;
+        for (const m of midis) k.sample(d, t, 'trombone', m, (o.hi ? 0.12 : 0.27) * vol, { dur, attack: o.hi ? 0.12 : 0, release: o.hi ? 0.35 : 0.1 });
       },
     };
     v.bones.poly = true;
@@ -274,7 +225,7 @@ export default {
     // pulse: congas, and a cowbell on the lively mats
     monkey: {
       rev: 0.08,
-      hits: { o: ['conga', 'open'], l: ['conga', 'low'], s: ['conga', 'slap'], t: ['conga', 'heel', 0.7], B: ['bell', true], b: ['bell', false, 0.75] },
+      hits: { o: ['conga', 'open'], l: ['conga', 'low'], q: ['conga', 'hi'], s: ['conga', 'slap'], t: ['conga', 'heel', 0.7], B: ['bell', true], b: ['bell', false, 0.75] },
       mats: [
         [['..s...oo..s...oo', 't...t...t...t...']],
         [['..s...oo..s...oo', 'B.b.B.b.B.b.B.b.']],
@@ -283,10 +234,10 @@ export default {
       ],
       hello: [['s', 0], ['o', 0.13], ['o', 0.26]],
     },
-    // shimmer: claves, gourd and maracas
+    // shimmer: claves (the 2-3 clave everything hangs on), gourd and maracas
     crab: {
       rev: 0.12,
-      hits: { c: ['clave'], X: ['shake', true], x: ['shake', false], G: ['guiro', true], g: ['guiro', false] },
+      hits: { c: ['clave'], X: ['maraca', true], x: ['maraca', false], G: ['guiro', true], g: ['guiro', false] },
       mats: [
         [['..c.c...c..c..c.']],
         [['G.ggG.ggG.ggG.gg']],
@@ -299,11 +250,11 @@ export default {
     flamingo: {
       rev: 0.05, root: 'bass',
       mats: [
-        { voice: 'baby', bars: ['0...3...0...3...'] },
-        { voice: 'baby', bars: ['0..3..5.0..3..5.'] },
-        { voice: 'baby', oct: 1, bars: ['0.......0.....3.'] },
-        // the real tumbao: the last note of each chord is already the next chord's
-        { voice: 'baby', ahead: 2, bars: ['...3..0....3..0.'] },
+        { voice: 'baby', tune: BASS },
+        { voice: 'baby', bars: ['0..4..7.0..4..7.'] },
+        { voice: 'baby', oct: 1, bars: ['0.......0.....4.'] },
+        // the tumbao: the last note of each chord is already the next chord's
+        { voice: 'baby', ahead: 2, bars: ['...4..0....4..0.'] },
       ],
       hello: { voice: 'baby', oct: 1, notes: [[0, 0, 0.3]] },
     },
@@ -311,61 +262,56 @@ export default {
     toucan: {
       rev: 0.14, root: 'mel',
       mats: [
-        { voice: 'piano', chord: [0, 5], bars: ['0.2.3.2.0.2.3.2.'] },
-        { voice: 'piano', chord: [0, 5], bars: ['0..2.3..0..2.3..', '0..2.3..0..3.5..'] },
-        { voice: 'piano', oct: 1, vel: 1.5, bars: ['5.......3.......', '5.......7.......'] },
+        { voice: 'piano', tune: RIFF, opt: { oct: true } },
+        { voice: 'piano', opt: { oct: true }, bars: ['0..2.4..0..2.4..', '0..2.4..0..4.7..'] },
+        { voice: 'piano', tune: RIFF, oct: 1, vel: 1.2 },
         // the montuno
-        { voice: 'piano', chord: [0, 5], ahead: 1, vel: 0.85, bars: ['0.23.5.3.2.3.5.3'] },
+        { voice: 'piano', opt: { oct: true }, ahead: 1, vel: 0.85, bars: ['0.24.7.4.2.4.7.4'] },
       ],
-      hello: { voice: 'piano', chord: [0, 5], notes: [[0, 0, 0.2], [2, 0.1, 0.2], [3, 0.2, 0.2]] },
+      hello: { voice: 'piano', opt: { oct: true }, notes: [[0, 0, 0.2], [2, 0.1, 0.2], [4, 0.2, 0.2]] },
     },
-    // melody: trumpet. The song is four bars long, and so is each tune.
+    // melody: trumpet, the tune itself on every mat
     parrot: {
       rev: 0.22, root: 'mel',
       mats: [
-        { voice: 'trumpet', oct: 1,
-          bars: ['3---2---2-------', '2---0---2-------', '3---2---3---2---', '0---2-------....'] },
-        { voice: 'trumpet', oct: 1, gate: 0.8,
-          bars: ['3.3.2...2.2.0...', '2.2.0...2---....', '3.3.2...3.3.2...', '2.0.2-------....'] },
-        { voice: 'trumpet', oct: 1, gate: 0.95, opt: { mute: true },
-          bars: ['5-------4-------', '3-------4-------', '5-------5-------', '4---------------'] },
-        { voice: 'trumpet', oct: 1, gate: 0.8,
-          bars: ['5.5..5.3.5.5..3.', '5.5..5.3.2-.....', '5.5..5.3.5.5..3.', '.3.5.3.5.7-.....'] },
+        { voice: 'trumpet', tune: TUNE, gate: 0.95 },
+        { voice: 'trumpet', tune: TUNE, gate: 0.6, chop: 4 },
+        { voice: 'trumpet', tune: TUNE, gate: 1, opt: { soft: true } },
+        { voice: 'trumpet', tune: TUNE, oct: 1, chop: 2, gate: 0.7, vel: 0.85 },
       ],
-      hello: { voice: 'trumpet', oct: 1, notes: [[3, 0, 0.1], [5, 0.13, 0.22]] },
+      hello: { voice: 'trumpet', oct: 1, notes: [[2, 0, 0.12], [4, 0.14, 0.3]] },
     },
     // harmony: trombones
     pelican: {
       rev: 0.18, root: 'mel',
       mats: [
-        { voice: 'bones', chord: [0, 2, 3], gate: 0.92, bars: ['0-------0-------'] },
-        { voice: 'bones', chord: [0, 2, 3], gate: 0.8, bars: ['0.....000.....00'] },
-        { voice: 'bones', chord: [0, 2, 3], gate: 0.96, oct: 1, opt: { hi: true }, bars: ['0-------0-------'] },
-        { voice: 'bones', chord: [0, 2, 3], gate: 0.8, bars: ['..0.0...0..0..0.'] },
+        { voice: 'bones', chord: [0, 2, 4], gate: 0.92, vel: 0.5, bars: ['0-------0-------'] },
+        { voice: 'bones', chord: [0, 2, 4], gate: 0.8, bars: ['0.....000.....00'] },
+        { voice: 'bones', chord: [0, 2, 4], gate: 0.96, opt: { hi: true }, bars: ['0-------0-------'] },
+        { voice: 'bones', chord: [0, 2, 4], gate: 0.8, bars: ['..0.0...0..0..0.'] },
       ],
-      hello: { voice: 'bones', chord: [0, 2, 3], vel: 1, notes: [[0, 0, 0.26]] },
+      hello: { voice: 'bones', chord: [0, 2, 4], vel: 1, notes: [[0, 0, 0.26]] },
     },
   },
 
-  tok: { voice: 'piano', vel: 0.6, notes: [60, 62, 64, 67, 69, 72, 74, 76, 79, 81] },
-  chime: { voice: 'piano', vel: 0.8, gap: 0.12, notes: [67, 72, 76] },
+  tok: { voice: 'piano', vel: 0.6, notes: [55, 57, 59, 62, 64, 67, 69, 71, 74, 76] },
+  chime: { voice: 'piano', vel: 0.8, gap: 0.12, notes: [62, 67, 71] },
 
   // "Cha-cha-chá!": three hits together, then the crowd, with a couple of whistles.
   ending: {
     applause: { people: 60, dur: 5.2, gain: 0.95 },
     play(V, d, t) {
-      const all = (at, root, vol) => {
-        V.bones(d, at, [root, root + 4, root + 7], 0.1, vol);
-        V.piano(d, at, root + 12, 0.2, vol * 0.8);
-        V.piano(d, at, root + 24, 0.2, vol * 0.8);
+      const all = (at, vol) => {
+        V.bones(d, at, [54, 57, 62], 0.1, vol);
+        V.piano(d, at, 62, 0.2, vol * 0.8, { oct: true });
         V.conga(d, at, vol, 'slap');
         V.bell(d, at, vol * 0.8, false);
       };
-      all(t, 55, 0.8);
-      all(t + 0.17, 55, 0.8);
+      all(t, 0.8);
+      all(t + 0.17, 0.8);
       const t2 = t + 0.34;
-      V.bones(d, t2, [60, 64, 67, 72], 0.5, 1);
-      [48, 60, 72, 76, 79, 84].forEach((m) => V.piano(d, t2, m, 0.3, 0.8));
+      V.bones(d, t2, [55, 59, 62, 67], 0.5, 1);
+      [43, 55, 67, 71, 74, 79].forEach((m) => V.piano(d, t2, m, 0.4, 0.7));
       V.conga(d, t2, 1, 'low');
       V.bell(d, t2, 1, true);
       V.cymbal(d, t2, 1);
