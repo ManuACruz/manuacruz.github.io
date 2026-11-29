@@ -6,7 +6,7 @@
 // Figures can be dragged; a short tap also makes one hop to the next place (a mat, then the
 // next mat, and after all four back to the shelf), so small hands that cannot drag yet can play.
 
-import { createEngine, loadSamples } from './engine.js?v=11';
+import { loadStems, createPlayer } from './player.js?v=12';
 
 const MIN_SONG_MS = 1500; // a song shorter than this ends without applause
 
@@ -23,8 +23,28 @@ export function boot(theme) {
   const party = theme.celebrate;
   const GLOW = look.glow ?? 0.3;
   const firstBpm = (theme.songs ? theme.songs[0].song : theme.song).bpm;
-  // Recorded instruments start loading at once, so they are ready by the first touch.
-  const samples = theme.samples ? loadSamples(theme.samples) : null;
+  const q = new URLSearchParams(location.search);
+  const version = new URL(import.meta.url).searchParams.get('v') || '';
+
+  // The sound. The game does not make sound on the device: it plays files that were rendered
+  // beforehand, one per figure and mat (js/player.js, stems/<theme>/). That keeps the work the
+  // same on every device, however slow. The engine that those files are made with
+  // (js/engine.js) is only loaded with ?live, for composing, or for a theme whose files have
+  // not been rendered yet.
+  const here = import.meta.url, root = here.slice(0, here.lastIndexOf('/js/') + 1);
+  const bank = q.has('live') ? null : loadStems(new URL(`stems/${theme.id}/`, root), { v: version });
+  let sound = null; // 'stems' or 'live', once what it needs has arrived
+  let live = null;
+  const timeout = (ms) => new Promise((res) => setTimeout(res, ms));
+  (bank ? bank.ready : Promise.reject())
+    // the touch sounds too, so the first tap already has its chime
+    .then(() => Promise.race([bank.want('0/shots').catch(() => {}), timeout(3000)]))
+    .then(() => { sound = 'stems'; })
+    .catch(async () => {
+      const m = await import(/* @vite-ignore */ new URL(`engine.js?v=${version}`, here).href);
+      live = { createEngine: m.createEngine, samples: theme.samples ? m.loadSamples(theme.samples) : null };
+      sound = 'live';
+    });
 
   // Colours the theme changes; anything it leaves out keeps the wooden default from style.css.
   const CSS_VARS = { table: '--table', trayA: '--tray-a', trayB: '--tray-b', trayEdge: '--tray-edge', slot: '--slot', veil: '--veil', play: '--play', playDeep: '--play-d' };
@@ -274,6 +294,7 @@ export function boot(theme) {
     p.gx = p.x - x; p.gy = p.y - y; p.sx = x; p.sy = y; p.moved = 0; p.downAt = performance.now();
     p.el.style.zIndex = ++zTop;
     p.kick = 1;
+    if (engine.warm) engine.warm(p.id); // its files, ready by the time it lands
     if (!(songActive && p.zone >= 0)) { engine.hello(p.id); sing(p, 280); }
   }
   function onMove(e) {
@@ -460,63 +481,45 @@ export function boot(theme) {
   async function keepAwake() {
     try { if (navigator.wakeLock && document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch { /* not allowed, fine */ }
   }
-  // Add ?debug to the address to see what the sound is doing on this device: the version, how
-  // many figures play, how many dB the compressor and limiter take off (worst in the last
-  // second; a limiter that stays at 0 is idle), and, where the browser tells, how busy the
-  // audio thread is and how often it failed to keep up.
-  function debugReadout(ctx, light, q) {
+  // Add ?debug to the address to see what the sound is doing on this device: which system
+  // plays (files or the live engine), how many figures play and how loud, and whether the
+  // audio ever failed to keep up (dropouts, where the browser counts them; otherwise how far
+  // the audio clock has fallen behind the wall clock).
+  function debugReadout() {
     const box = document.createElement('div');
     box.style.cssText = 'position:absolute;left:6px;top:6px;z-index:99;font:12px/1.35 monospace;color:#fff;background:rgba(0,0,0,.6);padding:4px 7px;border-radius:6px;pointer-events:none;white-space:pre-wrap;max-width:calc(100% - 12px)';
     app.appendChild(box);
-    const version = new URL(import.meta.url).searchParams.get('v') || '?';
-    let comp = 0, lim = 0, gap = 0, left = -120, right = -120, load = null, ticks = 0;
-    // If the audio thread cannot keep up, its clock falls behind the wall clock.
-    const p0 = performance.now(), c0 = ctx.currentTime;
-    let lagThen = 0;
-    try {
-      ctx.renderCapacity.addEventListener('update', (e) => { load = e; });
-      ctx.renderCapacity.start({ updateInterval: 1 });
-    } catch { /* this browser does not report it */ }
+    let loud = -120, ticks = 0, ctx = null, p0 = 0, c0 = 0, u0 = 0;
+    const under = (c) => { const st = c.playbackStats || c.playoutStats; return st ? (st.underrunEvents ?? st.fallbackFramesEvents ?? 0) : null; };
     setInterval(() => {
-      const s = engine.stats();
-      comp = Math.max(comp, s.comp); lim = Math.max(lim, s.limiter); gap = Math.max(gap, s.gap);
-      const lr = engine.levels();
-      left = Math.max(left, lr[0]); right = Math.max(right, lr[1]);
+      if (engine.ctx !== ctx) { ctx = engine.ctx; p0 = performance.now(); c0 = ctx.currentTime; u0 = under(ctx) || 0; }
+      loud = Math.max(loud, engine.levels()[0]);
       if (++ticks % 10) return;
-      const busy = load ? `load ${Math.round(load.averageLoad * 100)}% peak ${Math.round(load.peakLoad * 100)}% dropouts ${Math.round(load.underrunRatio * 100)}%` : 'load: not reported';
+      const s = engine.stats(), n = under(ctx);
       const lag = Math.round(performance.now() - p0 - (ctx.currentTime - c0) * 1000);
       box.textContent = [
-        `v${version}  ${theme.id}  ${ctx.sampleRate} Hz  buffer ${Math.round((ctx.baseLatency || 0) * 1000)} ms  ${light ? 'light' : 'full'}${q.has('dry') ? ' dry' : ''}`,
-        `figures ${s.on}  compressor -${comp.toFixed(1)} dB  limiter -${lim.toFixed(1)} dB`,
-        `left ${left.toFixed(0)} dB  right ${right.toFixed(0)} dB${q.has('wide') ? '  wide' : ''}`,
-        `audio behind ${lag} ms (+${lag - lagThen} this second)  page stall ${gap} ms  steps dropped ${s.dropped}`,
-        busy,
+        `v${version}  ${theme.id}  ${sound}  ${ctx.sampleRate} Hz  buffer ${Math.round((ctx.baseLatency || 0) * 1000)} ms`,
+        `figures ${s.on}  loudest ${loud.toFixed(0)} dB` + (sound === 'stems' ? `  files ready ${s.decoded} (${s.mb} MB)` : `  limiter -${s.limiter.toFixed(1)} dB  steps dropped ${s.dropped}`),
+        n == null ? `audio behind ${lag} ms (this browser does not count dropouts)` : `dropouts ${n - u0}  audio behind ${lag} ms`,
       ].join('\n');
-      comp = 0; lim = 0; gap = 0; left = -120; right = -120; lagThen = lag;
+      loud = -120;
     }, 100);
   }
   function begin() {
-    if (started) return;
+    if (started || !sound) return; // the first files are still on their way
     const AC = window.AudioContext || window.webkitAudioContext;
     if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch { /* older Safari */ } }
-    // Phones get a large audio buffer and a lighter room: dropouts are what crackle there, and
-    // a few more milliseconds before a touch sounds do not matter. For testing on a device:
-    // ?dry leaves the room and echo out, ?wide spreads the figures left and right as on a
-    // computer, ?heavy keeps all the desktop settings.
-    const q = new URLSearchParams(location.search);
-    const light = window.matchMedia('(pointer: coarse)').matches && !q.has('heavy');
-    const ctx = new AC({ latencyHint: light ? 'playback' : 'balanced' });
-    engine = createEngine(ctx, theme, {
-      onNote: (id, t, len) => queue.push({ id, t, len }),
-      samples, light, dry: q.has('dry'), wide: q.has('wide'),
-    });
+    const onNote = (id, t, len) => queue.push({ id, t, len });
+    engine = sound === 'stems'
+      ? createPlayer(theme, bank, { onNote })
+      : live.createEngine(new AC({ latencyHint: 'balanced' }), theme, { onNote, samples: live.samples });
     engine.resume();
     engine.chime();
     started = true;
     lastIdle = performance.now();
     startEl.classList.add('gone');
     setTimeout(() => engine.prepare(), 400);
-    if (q.has('debug')) debugReadout(ctx, light, q);
+    if (q.has('debug')) debugReadout();
     keepAwake();
     if (window.matchMedia('(pointer: coarse)').matches && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -536,5 +539,5 @@ export function boot(theme) {
   requestAnimationFrame(frame);
 
   // For testing from the console.
-  window.__chimpun = { theme, samples, pieces, zones, tapHop, drop, checkEnd, setZone, begin, get engine() { return engine; }, get songActive() { return songActive; } };
+  window.__chimpun = { theme, bank, pieces, get sound() { return sound; }, zones, tapHop, drop, checkEnd, setZone, begin, get engine() { return engine; }, get songActive() { return songActive; } };
 }

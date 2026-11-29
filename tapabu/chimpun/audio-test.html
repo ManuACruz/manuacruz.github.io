@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chimpún sound check</title>
+  <style>
+    body { margin: 0; padding: 16px; background: #1d1b3a; color: #e8e6ff; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+    button { font: inherit; font-size: 18px; padding: 14px 22px; border: 0; border-radius: 12px; background: #8c93e6; color: #fff; }
+    #out { margin-top: 16px; white-space: pre-wrap; word-break: break-word; }
+    #out div { margin-bottom: 6px; }
+    p { max-width: 60ch; color: #b9b6e6; }
+  </style>
+</head>
+<body>
+  <button id="go" type="button">Check the sound</button>
+  <p>Takes about half a minute and plays some music. Every line should end in OK.
+     Add ?theme=band (or pachanga, tutti, cacharros, chapuzon) to check another game.</p>
+  <div id="out"></div>
+  <script type="module" src="js/audio-test.js"></script>
+</body>
+</html>

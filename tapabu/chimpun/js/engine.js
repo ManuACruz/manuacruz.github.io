@@ -12,8 +12,8 @@
 // A theme supplies: song (tempo, bar length, chords), parts (one per figure: patterns per mat),
 // mats (echo / room per mat), optional voices of its own, and the touch, start and ending sounds.
 
-import INDEX from '../samples/index.js?v=11';
-import { createOutput } from './output.js?v=11';
+import INDEX from '../samples/index.js?v=12';
+import { createOutput } from './output.js?v=12';
 
 const SAMPLE_BASE = new URL('../samples/', import.meta.url);
 const LOOK = 0.2;  // how far ahead notes are handed to the audio clock
@@ -105,6 +105,8 @@ export function loadSamples(names = []) {
 export function createEngine(ctx, theme, opts = {}) {
   const onNote = opts.onNote || (() => {});
   const sr = ctx.sampleRate;
+  // opts.random: a seeded generator, so that a render can be repeated exactly.
+  const rnd = opts.random || Math.random;
   const samples = opts.samples || { sets: {} };
 
   // A theme has one song, or a list of songs that take turns: each new song is the next one.
@@ -142,7 +144,14 @@ export function createEngine(ctx, theme, opts = {}) {
 
   // Everything sums into master, which goes out through Tapabú's shared output stage (deep bass
   // cut, limiter, soft ceiling), so the mix cannot distort a small speaker.
-  const output = createOutput(ctx, { level: MASTER });
+  // opts.render: for making the stem files (tools/stems). The mix then goes straight out, with
+  // no output stage and no crowd level, so that separately rendered parts add up exactly.
+  const output = opts.render ? (() => {
+    const input = ctx.createGain();
+    input.gain.value = MASTER;
+    input.connect(ctx.destination);
+    return { input, meters: () => ({ comp: 0, limiter: 0 }) };
+  })() : createOutput(ctx, { level: MASTER });
   // The mix makes room as it fills up. Every figure that joins turns the whole mix down a
   // little (so six figures are fuller than one, not louder) and takes some more of the low
   // end away, where sounds pile up first. That keeps the sum under the limiter instead of
@@ -177,6 +186,7 @@ export function createEngine(ctx, theme, opts = {}) {
     let n = 0;
     for (const id of IDS) if (voices[id].zone >= 0) n++;
     crowdSize = n;
+    if (opts.render) return;
     const now = ctx.currentTime;
     mix.gain.setTargetAtTime(n > 1 ? Math.pow(n, -CROWD) : 1, now, 0.2);
     crowdShelf.gain.setTargetAtTime(-CROWD_BASS * Math.max(0, n - 1), now, 0.2);
@@ -185,7 +195,7 @@ export function createEngine(ctx, theme, opts = {}) {
   const noiseBuf = ctx.createBuffer(1, sr * 2, sr);
   {
     const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1;
   }
 
   const gainNode = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
@@ -206,7 +216,7 @@ export function createEngine(ctx, theme, opts = {}) {
     const ir = ctx.createBuffer(chans, n, sr);
     for (let c = 0; c < chans; c++) {
       const d = ir.getChannelData(c);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3) * Math.min(1, i / (sr * 0.004));
+      for (let i = 0; i < n; i++) d[i] = (rnd() * 2 - 1) * Math.pow(1 - i / n, 3) * Math.min(1, i / (sr * 0.004));
     }
     conv.buffer = ir;
   }
@@ -276,7 +286,7 @@ export function createEngine(ctx, theme, opts = {}) {
     s.loop = true;
     const f = filter(ftype, freq, q);
     s.connect(f); f.connect(hit(dest, t, a, peak, d));
-    s.start(t, Math.random() * 1.5);
+    s.start(t, rnd() * 1.5);
     s.stop(t + a + d + 0.03);
   }
   function vibrato(o, f, t, end, rate = 5.3, depth = 0.006, fadeIn = 0.3) {
@@ -318,7 +328,7 @@ export function createEngine(ctx, theme, opts = {}) {
     src.start(t, skip); src.stop(end + 0.02);
     return src;
   }
-  const kit = { ctx, get SD() { return cur.SD; }, hit, held, heldEnd, osc, tone, noise, vibrato, gainNode, filter, mtof, sample };
+  const kit = { ctx, random: rnd, get SD() { return cur.SD; }, hit, held, heldEnd, osc, tone, noise, vibrato, gainNode, filter, mtof, sample };
 
   // ---- stock voices ----
   // Percussion: (dest, time, loudness, extra). Tuned: (dest, time, midi note, length, loudness, options).
@@ -421,7 +431,7 @@ export function createEngine(ctx, theme, opts = {}) {
   for (const id of IDS) voices[id] = { id, zone: -1, entered: false, seg: null, strip: makeStrip(cur.parts[id].rev ?? 0.15) };
   const free = makeStrip(0.25); // touches on the bare table, the closing chord
 
-  const vel = () => 0.88 + Math.random() * 0.2;
+  const vel = () => 0.88 + rnd() * 0.2;
 
   // spec: { voice, oct, opt, chord } - a mat's settings or a hello's.
   function playTuned(dest, t, spec, root, ch, deg, dur, v) {
@@ -550,7 +560,9 @@ export function createEngine(ctx, theme, opts = {}) {
     if (zone >= 0) {
       v.seg = gainNode(1);
       v.seg.connect(v.strip.input);
-      v.entered = true;
+      // In a render a part is cut into pieces that overlap; a note held over from the piece
+      // before is already in that piece's tail, so it must not be struck again here.
+      v.entered = !opts.render;
       const mat = theme.mats[zone];
       v.strip.echoSend.gain.setTargetAtTime(mat.echo || 0, now, 0.03);
       v.strip.revSend.gain.setTargetAtTime(mat.rev ?? cur.parts[id].rev ?? 0.15, now, 0.03);
@@ -563,12 +575,14 @@ export function createEngine(ctx, theme, opts = {}) {
   }
 
   // The figure's own sound, once, when it is touched.
-  function hello(id) {
+  // chord, at: which chord of the song to play it in and when (renders); otherwise the chord
+  // sounding now, at once.
+  function hello(id, chord, at) {
     const part = cur.parts[id];
     const h = part.hello;
     if (!h) return;
     const d = voices[id].strip.input;
-    const t = ctx.currentTime + 0.01;
+    const t = at ?? ctx.currentTime + 0.01;
     if (part.hits) {
       for (const [c, at] of h) {
         const x = part.hits[c];
@@ -576,7 +590,7 @@ export function createEngine(ctx, theme, opts = {}) {
       }
       return;
     }
-    const ch = running ? chordAt(curStep) : cur.PROG[0];
+    const ch = chord != null ? cur.PROG[chord] : running ? chordAt(curStep) : cur.PROG[0];
     for (const [deg, at, dur] of h.notes) playTuned(d, t + at, h, part.root, ch, deg, dur, h.vel ?? 0.9);
   }
 
@@ -585,11 +599,17 @@ export function createEngine(ctx, theme, opts = {}) {
     const k = cur.def.tok || theme.tok;
     const i = Math.max(0, Math.min(k.notes.length - 1, Math.floor(x01 * k.notes.length)));
     if (free.pan) free.pan.pan.setTargetAtTime((x01 * 1.2 - 0.6) * WIDTH, ctx.currentTime, 0.01);
-    V[k.voice](free.input, ctx.currentTime + 0.01, k.notes[i], 0.3, k.vel ?? 0.55);
+    tokAt(i, ctx.currentTime + 0.01);
+  }
+  function tokAt(i, t) {
+    const k = cur.def.tok || theme.tok;
+    V[k.voice](free.input, t, k.notes[i], 0.3, k.vel ?? 0.55);
   }
   function chime() {
+    chimeAt(ctx.currentTime + 0.03);
+  }
+  function chimeAt(t) {
     const k = cur.def.chime || theme.chime;
-    const t = ctx.currentTime + 0.03;
     k.notes.forEach((m, i) => V[k.voice](free.input, t + i * k.gap, m, 0.3, k.vel ?? 0.8));
   }
   // The closing chord. Returns when the clapping should start.
@@ -616,26 +636,26 @@ export function createEngine(ctx, theme, opts = {}) {
     const env = (t) => Math.min(1, t / 0.22) * Math.pow(Math.min(1, Math.max(0, (dur - t) / 1.7)), 1.6);
     const clapLen = Math.floor(sr * 0.03);
     for (let p = 0; p < clapCfg.people; p++) {
-      const rate = 3.3 + Math.random() * 2.3;
-      const f = 850 + Math.random() * 1700;
-      const r = 0.9 + Math.random() * 0.05;
+      const rate = 3.3 + rnd() * 2.3;
+      const f = 850 + rnd() * 1700;
+      const r = 0.9 + rnd() * 0.05;
       const a1 = 2 * r * Math.cos((2 * Math.PI * f) / sr), a2 = -r * r;
-      const decay = sr * (0.0028 + Math.random() * 0.002);
-      const pan = 0.15 + Math.random() * 0.7;
-      const level = (0.5 + Math.random() * 0.5) * (1 - r) * 6;
-      const endAt = dur - 0.25 - Math.random() * 1.5;
-      let t = Math.random() * (Math.random() < 0.3 ? 0.7 : 0.3);
+      const decay = sr * (0.0028 + rnd() * 0.002);
+      const pan = 0.15 + rnd() * 0.7;
+      const level = (0.5 + rnd() * 0.5) * (1 - r) * 6;
+      const endAt = dur - 0.25 - rnd() * 1.5;
+      let t = rnd() * (rnd() < 0.3 ? 0.7 : 0.3);
       while (t < endAt) {
-        const amp = level * env(t) * (0.8 + Math.random() * 0.4);
+        const amp = level * env(t) * (0.8 + rnd() * 0.4);
         const base = Math.floor(t * sr);
         let y1 = 0, y2 = 0;
         for (let i = 0; i < clapLen && base + i < n; i++) {
-          const y = (Math.random() * 2 - 1) * Math.exp(-i / decay) + a1 * y1 + a2 * y2;
+          const y = (rnd() * 2 - 1) * Math.exp(-i / decay) + a1 * y1 + a2 * y2;
           y2 = y1; y1 = y;
           L[base + i] += y * amp * (1 - pan);
           R[base + i] += y * amp * pan;
         }
-        t += (1 / rate) * (0.85 + Math.random() * 0.3);
+        t += (1 / rate) * (0.85 + rnd() * 0.3);
       }
     }
     let peak = 0;
@@ -644,7 +664,7 @@ export function createEngine(ctx, theme, opts = {}) {
     let l1 = 0, l2 = 0, r1 = 0, r2 = 0;
     for (let i = 0; i < n; i++) {
       const e = env(i / sr) * 0.1;
-      const wl = Math.random() * 2 - 1, wr = Math.random() * 2 - 1;
+      const wl = rnd() * 2 - 1, wr = rnd() * 2 - 1;
       l1 += (wl - l1) * 0.4; l2 += (wl - l2) * 0.07;
       r1 += (wr - r1) * 0.4; r2 += (wr - r2) * 0.07;
       L[i] = L[i] * k + (l1 - l2) * e;
@@ -678,6 +698,7 @@ export function createEngine(ctx, theme, opts = {}) {
 
   return {
     ctx, start, stop, setVoice, setPan, hello, tok, chime, tada, applause, hush, prepare, doStep,
+    tokAt, chimeAt,
     isRunning: () => running,
     levels,
     // for the ?debug readout: figures playing, and dB the output stage is taking off
@@ -691,7 +712,12 @@ export function createEngine(ctx, theme, opts = {}) {
     bpm: () => cur.song.bpm,
     songCount: songs.length,
     // The next start() plays song i (for testing; normally the songs just take turns).
-    cue: (i) => { songIdx = i - 1; cur = songs[i]; },
+    cue: (i) => {
+      songIdx = i - 1; cur = songs[i];
+      delay.delayTime.value = cur.SD * (cur.song.echoSteps || 3);
+    },
+    // The current song as the engine sees it: step length, steps per bar, chords, parts.
+    song: () => cur,
     now: () => ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0),
     resume: () => { if (ctx.state !== 'running' && ctx.resume) ctx.resume().catch(() => {}); },
     suspend: () => { if (ctx.state === 'running' && ctx.suspend) ctx.suspend().catch(() => {}); },

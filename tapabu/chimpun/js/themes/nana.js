@@ -2,7 +2,7 @@
 // beats. Figures sleep with their eyes shut and open them on each note. Mats: house (plain),
 // tree (rocking), mountain (high and slow, with echo), waves (flowing).
 
-import { INK, PINK, eye, cheek, line, sleepy, wrap, icon } from '../art.js?v=11';
+import { INK, PINK, eye, cheek, line, sleepy, wrap, icon } from '../art.js?v=12';
 
 // ---------- figures ----------
 const smile = (x, y, w = 5) => line(`M${x - w} ${y} Q${x} ${y + w * 0.85} ${x + w} ${y}`, 2.4, INK, 'm0');
@@ -143,7 +143,7 @@ export default {
         k.noise(d, t, 0.35 * vol, 1.5, 'bandpass', 650, 0.9, 0.7);
       },
       drop(d, t, vol) {
-        const f = 1100 + Math.random() * 800;
+        const f = 1100 + k.random() * 800;
         k.tone(d, 'sine', f, t, 0.2 * vol, 0.08, 0.003, f * 1.5, 0.05);
       },
       // an owl's "hoo": scoops up into the note and sags at the end
