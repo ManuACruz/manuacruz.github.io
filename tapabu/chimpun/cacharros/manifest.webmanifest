@@ -1,0 +1,13 @@
+{
+  "name": "Cacharros",
+  "short_name": "Cacharros",
+  "description": "A kitchen band for one year olds.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#f3cdbd",
+  "theme_color": "#e8453a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
