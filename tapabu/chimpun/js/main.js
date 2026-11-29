@@ -6,7 +6,7 @@
 // Figures can be dragged; a short tap also makes one hop to the next place (a mat, then the
 // next mat, and after all four back to the shelf), so small hands that cannot drag yet can play.
 
-import { createEngine, loadSamples } from './engine.js?v=8';
+import { createEngine, loadSamples } from './engine.js?v=9';
 
 const MIN_SONG_MS = 1500; // a song shorter than this ends without applause
 
@@ -460,11 +460,37 @@ export function boot(theme) {
   async function keepAwake() {
     try { if (navigator.wakeLock && document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch { /* not allowed, fine */ }
   }
+  // Add ?debug to the address to see what the sound is doing on this device: the version, how
+  // many figures play, how many dB the compressor and limiter take off (worst in the last
+  // second; a limiter that stays at 0 is idle), and, where the browser tells, how busy the
+  // audio thread is and how often it failed to keep up.
+  function debugReadout(ctx) {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:6px;top:6px;z-index:99;font:12px/1.35 monospace;color:#fff;background:rgba(0,0,0,.6);padding:4px 7px;border-radius:6px;pointer-events:none;white-space:pre';
+    app.appendChild(box);
+    const version = new URL(import.meta.url).searchParams.get('v') || '?';
+    let comp = 0, lim = 0, load = null, ticks = 0;
+    try {
+      ctx.renderCapacity.addEventListener('update', (e) => { load = e; });
+      ctx.renderCapacity.start({ updateInterval: 1 });
+    } catch { /* this browser does not report it */ }
+    setInterval(() => {
+      const s = engine.stats();
+      comp = Math.max(comp, s.comp); lim = Math.max(lim, s.limiter);
+      if (++ticks % 10) return;
+      const busy = load ? `load ${Math.round(load.averageLoad * 100)}% peak ${Math.round(load.peakLoad * 100)}% dropouts ${Math.round(load.underrunRatio * 100)}%` : 'load: not reported';
+      box.textContent = `v${version}  ${theme.id}  ${ctx.sampleRate} Hz  buffer ${Math.round((ctx.baseLatency || 0) * 1000)} ms
+figures ${s.on}  compressor -${comp.toFixed(1)} dB  limiter -${lim.toFixed(1)} dB
+${busy}`;
+      comp = 0; lim = 0;
+    }, 100);
+  }
   function begin() {
     if (started) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch { /* older Safari */ } }
-    engine = createEngine(new AC({ latencyHint: 'interactive' }), theme, {
+    const ctx = new AC({ latencyHint: 'balanced' });
+    engine = createEngine(ctx, theme, {
       onNote: (id, t, len) => queue.push({ id, t, len }),
       samples,
     });
@@ -474,6 +500,7 @@ export function boot(theme) {
     lastIdle = performance.now();
     startEl.classList.add('gone');
     setTimeout(() => engine.prepare(), 400);
+    if (new URLSearchParams(location.search).has('debug')) debugReadout(ctx);
     keepAwake();
     if (window.matchMedia('(pointer: coarse)').matches && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});

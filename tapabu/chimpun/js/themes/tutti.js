@@ -4,7 +4,7 @@
 // main notes; the others accompany on the piece's own chords. Mats: laurel (as written),
 // fountain (plucked), candle (soft, with echo), fan (fast: repeated notes and running figures).
 
-import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=8';
+import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=9';
 
 // ---------- figures ----------
 const BEAK = '#f7a43a';

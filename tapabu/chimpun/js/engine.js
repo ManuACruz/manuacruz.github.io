@@ -12,12 +12,14 @@
 // A theme supplies: song (tempo, bar length, chords), parts (one per figure: patterns per mat),
 // mats (echo / room per mat), optional voices of its own, and the touch, start and ending sounds.
 
-import INDEX from '../samples/index.js?v=8';
-import { createOutput } from './output.js?v=8';
+import INDEX from '../samples/index.js?v=9';
+import { createOutput } from './output.js?v=9';
 
 const SAMPLE_BASE = new URL('../samples/', import.meta.url);
 const LOOK = 0.13; // how far ahead notes are handed to the audio clock
 const MASTER = 0.5; // overall level going into the output stage
+const CROWD = 0.4;      // n figures playing are turned down by n to this power (0.5 would keep the power the same)
+const CROWD_BASS = 1.5; // dB of low end taken off for each figure after the first
 const MAJ = [0, 2, 4, 7, 9];
 const MIN = [0, 2, 3, 7, 10];
 
@@ -137,7 +139,25 @@ export function createEngine(ctx, theme, opts = {}) {
 
   // Everything sums into master, which goes out through Tapabú's shared output stage (deep bass
   // cut, limiter, soft ceiling), so the mix cannot distort a small speaker.
-  const master = createOutput(ctx, { level: MASTER }).input;
+  const output = createOutput(ctx, { level: MASTER });
+  // The mix makes room as it fills up. Every figure that joins turns the whole mix down a
+  // little (so six figures are fuller than one, not louder) and takes some more of the low
+  // end away, where sounds pile up first. That keeps the sum under the limiter instead of
+  // leaning on it: a limiter that works all the time is what makes a phone speaker crackle.
+  const mix = ctx.createGain();
+  const crowdShelf = ctx.createBiquadFilter();
+  crowdShelf.type = 'lowshelf'; crowdShelf.frequency.value = 260; crowdShelf.gain.value = 0;
+  mix.connect(crowdShelf); crowdShelf.connect(output.input);
+  const master = mix;
+  let crowdSize = 0;
+  function crowd() {
+    let n = 0;
+    for (const id of IDS) if (voices[id].zone >= 0) n++;
+    crowdSize = n;
+    const now = ctx.currentTime;
+    mix.gain.setTargetAtTime(n > 1 ? Math.pow(n, -CROWD) : 1, now, 0.2);
+    crowdShelf.gain.setTargetAtTime(-CROWD_BASS * Math.max(0, n - 1), now, 0.2);
+  }
 
   const noiseBuf = ctx.createBuffer(1, sr * 2, sr);
   {
@@ -493,6 +513,7 @@ export function createEngine(ctx, theme, opts = {}) {
       v.strip.echoSend.gain.setTargetAtTime(mat.echo || 0, now, 0.03);
       v.strip.revSend.gain.setTargetAtTime(mat.rev ?? cur.parts[id].rev ?? 0.15, now, 0.03);
     }
+    crowd();
   }
   function setPan(id, pan) {
     const p = voices[id].strip.pan;
@@ -611,6 +632,8 @@ export function createEngine(ctx, theme, opts = {}) {
   return {
     ctx, start, stop, setVoice, setPan, hello, tok, chime, tada, applause, hush, prepare, doStep,
     isRunning: () => running,
+    // for the ?debug readout: figures playing, and dB the output stage is taking off
+    stats: () => ({ on: crowdSize, ...output.meters() }),
     bpm: () => cur.song.bpm,
     songCount: songs.length,
     // The next start() plays song i (for testing; normally the songs just take turns).

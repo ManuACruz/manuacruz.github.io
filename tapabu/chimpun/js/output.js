@@ -11,7 +11,8 @@
 // that nothing reaches full scale, however many sounds play together.
 //
 // output.admit(when, seconds) is a cap on how many sounds may play at once: call it before
-// starting a sound and skip the sound if it says no.
+// starting a sound and skip the sound if it says no. output.meters() tells how hard the
+// compressor and limiter are working.
 
 export function createOutput(ctx, opts = {}) {
   const {
@@ -44,15 +45,16 @@ export function createOutput(ctx, opts = {}) {
     f.type = 'lowshelf'; f.frequency.value = 220; f.gain.value = shelf;
     return f;
   });
+  let comp = null, limiter = null;
   add(() => {
     const c = ctx.createDynamicsCompressor();
     c.threshold.value = -18; c.knee.value = 12; c.ratio.value = 3; c.attack.value = 0.006; c.release.value = 0.2;
-    return c;
+    return (comp = c);
   });
   add(() => {
     const c = ctx.createDynamicsCompressor();
     c.threshold.value = -8; c.knee.value = 0; c.ratio.value = 20; c.attack.value = 0.001; c.release.value = 0.09;
-    return c;
+    return (limiter = c);
   });
   // The compressors add gain of their own; trim brings the result back under the ceiling's bend.
   add(() => {
@@ -87,5 +89,9 @@ export function createOutput(ctx, opts = {}) {
     return true;
   }
 
-  return { input, admit };
+  // How hard the stage is working right now, in dB taken off (0 = idle). A limiter that works
+  // all the time is a sign the game sends too much: lower its level instead.
+  const meters = () => ({ comp: comp ? -comp.reduction : 0, limiter: limiter ? -limiter.reduction : 0 });
+
+  return { input, admit, meters };
 }
