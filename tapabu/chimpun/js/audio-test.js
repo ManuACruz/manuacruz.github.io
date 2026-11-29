@@ -4,7 +4,10 @@
 // What is checked, for one theme (?theme=nana by default):
 //   files     every stem starts and ends in silence (no clicks where files meet)
 //   sum       six figures through the player equal the plain sum of their files
-//   join      a figure placed mid-song is silent until the next step, then exactly in place
+//   join      a figure placed mid-song is silent until the next step, then exactly in place;
+//             the others are turned down gradually, not at a stroke; a file that arrives
+//             late starts without a jump
+//   ending    the closing chord and applause play, and their file is never dropped from memory
 //   budget    how many audio nodes exist and are created per second (player and old engine)
 //   busy      with the page blocked half a second at a time, the player's output is still
 //             exactly right and nothing drops out; the old engine drops steps
@@ -56,7 +59,7 @@ async function material(theme, rate) {
   });
   const mem = {};
   for (const n of names) mem[n] = await bank.want(n);
-  return { index, mem, rate };
+  return { index, mem, rate, base };
 }
 
 function expected(theme, m, seconds, t0, mats, sr) {
@@ -159,6 +162,73 @@ async function run() {
   const rB = residual(B, expB, Math.round((first + 0.03) * sr), B.length);
   say(`a figure placed at ${joinAt} s is silent until step ${step.toFixed(2)} (${first.toFixed(3)} s)`, first > joinAt && first - joinAt < 0.35 && Math.abs(step - Math.round(step)) < 0.02);
   say(`and is then exactly in place (difference ${rB.toFixed(0)} dB)`, rB < -50);
+
+  // joining: the level of what already plays slides, it does not jump. A second figure joins
+  // whose own files are withheld, so only the change of level is heard.
+  {
+    const other = ids[1], without = {};
+    const skip = new Set(song.parts[other].flatMap((part) => part.segs.map((g) => `0/${g.file}`)));
+    for (const [n, b] of Object.entries(m.mem)) if (!skip.has(n)) without[n] = b;
+    const C = await offline(theme, { ...m, mem: without }, 6, (pl, t) => { if (t === 0) { pl.setVoice(who, 0); pl.start(); } if (t === joinAt) pl.setVoice(other, 0); });
+    const alone = expected(theme, m, 6, 0.08, ids.map((_, i) => (i ? -1 : 0)), sr);
+    const blk = Math.round(0.002 * sr);
+    let prev = null, jump = 0, last = 1;
+    for (let i = Math.round(3 * sr); i + blk < Math.round(4.2 * sr); i += blk) {
+      let o = 0, e = 0;
+      for (let k = i; k < i + blk; k++) { o += C[k] * C[k]; e += alone[k] * alone[k]; }
+      if (e < 1e-7) { prev = null; continue; } // nothing sounding here to measure against
+      const g = Math.sqrt(o / e);
+      if (prev != null) jump = Math.max(jump, Math.abs(g - prev));
+      prev = g; last = g;
+    }
+    const want = Math.pow(2, -m.index.crowd);
+    say(`when a second figure joins, the first is turned down to ${last.toFixed(2)} (should be ${want.toFixed(2)})`, Math.abs(last - want) < 0.04);
+    say(`and gradually: at most ${(jump * 100).toFixed(1)} % per 2 ms`, jump < 0.03);
+  }
+
+  // a file that arrives late starts without a jump
+  {
+    const off = new OfflineAudioContext(1, sr * 6, sr);
+    const bank = loadStems('x/', { index: m.index, memory: m.mem });
+    await bank.ready;
+    let open = false;
+    const waiting = [], real = bank.buffer;
+    bank.buffer = (n) => (open ? real(n) : null);
+    bank.want = (n) => (open ? Promise.resolve(real(n)) : new Promise((res) => waiting.push(() => res(real(n)))));
+    const pl = createPlayer(theme, bank, { ctx: off });
+    pl.setVoice(who, 0);
+    pl.start();
+    for (let k = 1; k < 24; k++) off.suspend(k * 0.25).then(async () => {
+      if (k === 10) { open = true; waiting.forEach((w) => w()); await wait(0); }
+      pl.tick();
+      off.resume();
+    });
+    const L = (await off.startRendering()).getChannelData(0);
+    let first = -1;
+    for (let i = 0; i < L.length; i++) if (Math.abs(L[i]) > 1e-5) { first = i; break; }
+    let spike = 0, steady = 0;
+    for (let i = first + 1; i < first + Math.round(0.004 * sr); i++) spike = Math.max(spike, Math.abs(L[i] - L[i - 1]));
+    for (let i = first + Math.round(0.05 * sr); i < first + Math.round(1.5 * sr); i++) steady = Math.max(steady, Math.abs(L[i] - L[i - 1]));
+    say(`a file that arrives late (at 2.5 s) starts at ${(first / sr).toFixed(2)} s without a jump (${(spike / (steady || 1e-9)).toFixed(2)} of the steepest ordinary moment)`, first / sr > 2.5 && spike <= steady * 1.2);
+  }
+
+  // the ending
+  {
+    const E = await offline(theme, m, 5, (pl, t) => { if (t === 0.5) pl.tada(); });
+    let e = 0;
+    for (let i = Math.round(0.6 * sr); i < Math.round(3 * sr); i++) e += E[i] * E[i];
+    const rms = Math.sqrt(e / (2.4 * sr));
+    say(`the closing chord and applause play (${db(rms).toFixed(0)} dB)`, rms > 0.01);
+    if (m.base) {
+      const small = loadStems(m.base, { rate: live.sampleRate, v: Date.now(), budget: 4 * 1048576 });
+      await small.ready;
+      small.hold(['0/shots', '0/hello']);
+      await small.want('0/shots'); await small.want('0/hello');
+      let n = 0;
+      for (const name of Object.keys(m.mem)) { if (n++ > 14) break; await small.want(name); }
+      say(`with memory short (${small.stats().decoded} files kept of ${n + 1} loaded), the ending and touch sounds are still there`, !!small.buffer('0/shots') && !!small.buffer('0/hello'));
+    }
+  }
 
   // real time, with the page blocked half a second at a time
   const hammer = async () => { await wait(1500); for (let k = 0; k < 8; k++) { block(500); await wait(250); } await wait(500); };

@@ -32,7 +32,8 @@ function deviceRate() {
 // is kept within a byte budget; what is sounding is never dropped.
 export function loadStems(base, opts = {}) {
   const lowMem = (navigator.deviceMemory || 8) <= 2;
-  const budget = (lowMem ? 24 : 48) * 1024 * 1024;
+  const budget = opts.budget || (lowMem ? 24 : 48) * 1024 * 1024;
+  let held = new Set();      // names never dropped: the touch sounds and ending of the piece being played
   const bytes = new Map();   // name -> Promise<ArrayBuffer> (compressed)
   const decoded = new Map(); // name -> { buf, used, pins }
   const waiting = new Map(); // name -> Promise<AudioBuffer>
@@ -62,7 +63,7 @@ export function loadStems(base, opts = {}) {
   }
   function evict() {
     if (size <= budget) return;
-    const old = [...decoded.entries()].filter(([, d]) => !d.pins).sort((a, b) => a[1].used - b[1].used);
+    const old = [...decoded.entries()].filter(([name, d]) => !d.pins && !held.has(name)).sort((a, b) => a[1].used - b[1].used);
     for (const [name, d] of old) {
       if (size <= budget) break;
       size -= d.buf.length * 4 * d.buf.numberOfChannels;
@@ -93,6 +94,9 @@ export function loadStems(base, opts = {}) {
     return waiting.get(name);
   };
   bank.pin = (name, on) => { const d = decoded.get(name); if (d) d.pins = Math.max(0, d.pins + (on ? 1 : -1)); if (!on) evict(); };
+  // These files are decoded now and stay, whatever else comes and goes. The music's files are
+  // many and are dropped when memory is short; a touch sound or the ending must never be.
+  bank.hold = (names) => { held = new Set(names); for (const n of names) bank.want(n).catch(() => {}); evict(); };
   // Bring files down in the background, one after another, without decoding them.
   bank.prefetch = (names) => names.reduce((p, n) => p.then(() => fetchBytes(n, 1)).catch(() => {}), Promise.resolve());
   bank.stats = () => ({ decoded: decoded.size, mb: +(size / 1048576).toFixed(1) });
@@ -104,6 +108,7 @@ export function loadStems(base, opts = {}) {
     bank.want = (name) => Promise.resolve(bank.buffer(name));
     bank.buffer = (name) => opts.memory[name] || null;
     bank.pin = () => {};
+    bank.hold = () => {};
     bank.prefetch = () => Promise.resolve();
   }
   return bank;
@@ -145,9 +150,15 @@ export function createPlayer(theme, bank, opts = {}) {
   // How far the decoded audio starts late: some browsers leave the MP3 padding in.
   const lead = (buf, len) => (buf.duration - len > 0.02 ? MP3_LEAD / index.rate : 0);
   const playing = () => IDS.reduce((n, id) => n + (voices[id].zone >= 0 ? 1 : 0), 0);
-  function level(when) {
-    const n = playing();
-    master.gain.setTargetAtTime(n > 1 ? Math.pow(n, -index.crowd) : 1, Math.max(ctx.currentTime, when), 0.004);
+  // The whole mix is turned down a little for every figure that plays. The change slides over
+  // a fraction of a second: done in an instant it is heard as a click on what is already
+  // sounding. It is complete by `until` (the moment a joining figure starts).
+  function level(until) {
+    const n = playing(), now = ctx.currentTime;
+    const target = n > 1 ? Math.pow(n, -index.crowd) : 1;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(master.gain.value, now);
+    master.gain.linearRampToValueAtTime(target, Math.max(now + 0.06, until));
   }
 
   // ----- a figure's stay on a mat -----
@@ -159,13 +170,9 @@ export function createPlayer(theme, bank, opts = {}) {
     const tIn = t0 + Math.max(0, Math.ceil((soon - t0) / song.sd - 1e-6)) * song.sd;
     const gain = ctx.createGain();
     created++;
-    gain.gain.setValueAtTime(0, now);
-    const fade = new Float32Array(16);
-    for (let k = 0; k < 16; k++) fade[k] = 0.5 - 0.5 * Math.cos((Math.PI * k) / 15);
-    gain.gain.setValueCurveAtTime(fade, tIn, 0.01);
     gain.connect(master);
     v.stay = { token: ++seq, gain, tIn, part, queued: new Set(), asked: new Set(), bufs: new Map(), srcs: new Set() };
-    level(tIn - 0.012);
+    level(tIn);
     schedule();
   }
   function leave(v) {
@@ -224,11 +231,21 @@ export function createPlayer(theme, bank, opts = {}) {
           const src = ctx.createBufferSource();
           created++;
           src.buffer = buf;
-          src.connect(s.gain);
+          // A file's own beginning is silence into its first note. Started part-way through (a
+          // figure that just joined, a file that arrived late) it would begin with a jump, so
+          // that source fades in over a hundredth of a second.
+          let fadeIn = null;
+          if (at - S > 0.003) {
+            fadeIn = ctx.createGain();
+            created++;
+            fadeIn.gain.setValueAtTime(0, at);
+            fadeIn.gain.linearRampToValueAtTime(1, at + 0.012);
+            src.connect(fadeIn); fadeIn.connect(s.gain);
+          } else src.connect(s.gain);
           src.start(at, Math.max(0, Math.round((at - S + lead(buf, info.len)) * buf.sampleRate) / buf.sampleRate));
           bank.pin(name, true);
           s.srcs.add(src);
-          src.onended = () => { s.srcs.delete(src); bank.pin(name, false); };
+          src.onended = () => { s.srcs.delete(src); bank.pin(name, false); if (fadeIn) fadeIn.disconnect(); };
           s.queued.add(key);
           for (const [t, len] of info.notes) {
             const tn = S + t;
@@ -252,6 +269,7 @@ export function createPlayer(theme, bank, opts = {}) {
   function start() {
     songI = (songI + 1) % index.songs.length;
     song = index.songs[songI];
+    bank.hold([`${songI}/shots`, `${songI}/hello`]);
     running = true;
     t0 = ctx.currentTime + 0.08;
     notes = [];
@@ -275,7 +293,7 @@ export function createPlayer(theme, bank, opts = {}) {
     leave(v);
     v.zone = zone;
     if (zone >= 0 && running) enter(v);
-    else level(ctx.currentTime);
+    else level(ctx.currentTime + 0.25);
   }
   // Decode a figure's files as soon as it is touched, so they are there when it lands.
   function warm(id) {
@@ -326,6 +344,11 @@ export function createPlayer(theme, bank, opts = {}) {
     hush();
     const when = ctx.currentTime + 0.03;
     endShot = shot('end', when, belt);
+    if (!endShot && song.marks.end) {
+      // its file is not here (it always should be): play it the moment it is, if that is soon
+      const asked = ctx.currentTime, name = file(song.marks.end.file);
+      bank.want(name).then(() => { if (!endShot && !running && ctx.currentTime - asked < 1.5) endShot = shot('end', ctx.currentTime + 0.03, belt); }, () => {});
+    }
     return when + (song.marks.end ? song.marks.end.at || 0 : 0);
   }
   function hush() {
@@ -360,7 +383,7 @@ export function createPlayer(theme, bank, opts = {}) {
   const suspend = () => { if (ctx.state === 'running' && ctx.suspend) ctx.suspend().catch(() => {}); };
 
   // ----- at start: the touch sounds of the first piece, then its parts, plain mat first -----
-  bank.want('0/shots').then(() => bank.want('0/hello')).catch(() => {});
+  bank.hold(['0/shots', '0/hello']);
   const order = [];
   for (let z = 0; z < 4; z++) for (const id of IDS) for (const g of index.songs[0].parts[id][z].segs) order.push(`0/${g.file}`);
   bank.prefetch([...new Set(order)]);
