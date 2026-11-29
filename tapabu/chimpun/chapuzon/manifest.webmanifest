@@ -1,0 +1,18 @@
+{
+  "name": "Chapuzón",
+  "short_name": "Chapuzón",
+  "description": "A sea music toy for one year olds.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#1f6fc0",
+  "theme_color": "#1f6fc0",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

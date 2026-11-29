@@ -1,5 +1,6 @@
 // Recorded instruments: for each set, [the note the recording really sounds (MIDI number, 0 for
-// unpitched hits), file]. Made from VSCO-2 CE and VCSL (both CC0) by trimming and converting.
+// unpitched hits), file]. Made by trimming and converting public-domain recordings: VSCO-2 CE and
+// VCSL (Versilian Studios, CC0) and, for steel, Jeff Learman's jSteelDrum (the Unlicense).
 export default {
   bass: [[40.0, "bass/40.mp3"], [42.0, "bass/42.mp3"], [44.0, "bass/44.mp3"], [45.0, "bass/45.mp3"], [49.0, "bass/49.mp3"], [52.0, "bass/52.mp3"], [56.0, "bass/56.mp3"], [59.0, "bass/59.mp3"]],
   bell_hi: [[0, "perc/bell_hi.mp3"]],
@@ -23,6 +24,8 @@ export default {
   maraca1: [[0, "perc/maraca1.mp3"]],
   maraca2: [[0, "perc/maraca2.mp3"]],
   maraca3: [[0, "perc/maraca3.mp3"]],
+  marimba: [[55.0, "marimba/55.mp3"], [59.02, "marimba/59.mp3"], [65.0, "marimba/65.mp3"], [72.04, "marimba/72.mp3"], [78.98, "marimba/79.mp3"], [83.0, "marimba/83.mp3"], [88.98, "marimba/89.mp3"], [96.09, "marimba/96.mp3"]],
+  ocean: [[0, "perc/ocean.mp3"]],
   piano: [[44.94, "piano/45.mp3"], [48.99, "piano/49.mp3"], [53.0, "piano/53.mp3"], [57.02, "piano/57.mp3"], [61.02, "piano/61.mp3"], [65.01, "piano/65.mp3"], [69.02, "piano/69.mp3"], [73.05, "piano/73.mp3"], [77.04, "piano/77.mp3"], [81.04, "piano/81.mp3"], [85.12, "piano/85.mp3"]],
   quinto_mute: [[0, "perc/quinto_mute.mp3"]],
   quinto_open: [[0, "perc/quinto_open.mp3"]],
@@ -30,6 +33,7 @@ export default {
   shake_hi_down: [[0, "perc/shake_hi_down.mp3"]],
   shake_hi_up: [[0, "perc/shake_hi_up.mp3"]],
   shake_up: [[0, "perc/shake_up.mp3"]],
+  steel: [[60.11, "steel/60.mp3"], [61.75, "steel/62.mp3"], [63.91, "steel/64.mp3"], [64.92, "steel/65.mp3"], [66.97, "steel/67.mp3"], [69.06, "steel/69.mp3"], [71.11, "steel/71.mp3"], [71.89, "steel/72.mp3"], [73.96, "steel/74.mp3"], [76.13, "steel/76.mp3"], [76.98, "steel/77.mp3"], [79.12, "steel/79.mp3"], [80.75, "steel/81.mp3"], [83.08, "steel/83.mp3"]],
   timpani: [[41.5, "timpani/42.mp3"], [46.8, "timpani/47.mp3"], [49.5, "timpani/50.mp3"], [52.4, "timpani/52.mp3"], [54.6, "timpani/55.mp3"]],
   trombone: [[46.0, "trombone/46.mp3"], [50.0, "trombone/50.mp3"], [52.99, "trombone/53.mp3"], [60.0, "trombone/60.mp3"], [63.0, "trombone/63.mp3"], [65.0, "trombone/65.mp3"]],
   trumpet: [[60.0, "trumpet/60.mp3"], [63.01, "trumpet/63.mp3"], [67.04, "trumpet/67.mp3"], [70.04, "trumpet/70.mp3"], [74.07, "trumpet/74.mp3"], [76.99, "trumpet/77.mp3"], [81.05, "trumpet/81.mp3"], [84.0, "trumpet/84.mp3"]],

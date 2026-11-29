@@ -6,7 +6,7 @@
 // Figures can be dragged; a short tap also makes one hop to the next place (a mat, then the
 // next mat, and after all four back to the shelf), so small hands that cannot drag yet can play.
 
-import { createEngine, loadSamples } from './engine.js?v=7';
+import { createEngine, loadSamples } from './engine.js?v=8';
 
 const MIN_SONG_MS = 1500; // a song shorter than this ends without applause
 
@@ -183,15 +183,16 @@ export function boot(theme) {
     const at = engine.tada();
     engine.applause(at);
     // What falls: confetti (1), stars (3) or petals (4). Stars and petals drift down slowly.
-    const type = party.shape === 'star' ? 3 : party.shape === 'petal' ? 4 : 1;
-    const slow = type !== 1;
+    // Bubbles (5) float up from the bottom instead.
+    const type = party.shape === 'star' ? 3 : party.shape === 'petal' ? 4 : party.shape === 'bubble' ? 5 : 1;
+    const slow = type !== 1, up = type === 5;
     for (let i = 0; i < party.count; i++) {
       parts.push({
         type, delay: 0.3 + Math.random() * (slow ? 2.5 : 1.3),
-        x: Math.random() * W, y: -20 - Math.random() * 60,
-        vx: (Math.random() - 0.5) * (slow ? 30 : 90), vy: H * party.fall * (0.65 + Math.random() * 0.7),
+        x: Math.random() * W, y: up ? H + 20 + Math.random() * 60 : -20 - Math.random() * 60,
+        vx: (Math.random() - 0.5) * (slow ? 30 : 90), vy: (up ? -1 : 1) * H * party.fall * (0.65 + Math.random() * 0.7),
         rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * (type === 3 ? 2 : type === 4 ? 5 : 12),
-        s: size * (slow ? 0.1 + Math.random() * 0.1 : 0.1 + Math.random() * 0.08), life: 9, max: 9,
+        s: size * (up ? 0.05 + Math.random() * 0.13 : slow ? 0.1 + Math.random() * 0.1 : 0.1 + Math.random() * 0.08), life: 9, max: 9,
         color: party.colors[i % party.colors.length], ph: Math.random() * 6.28,
       });
     }
@@ -344,7 +345,7 @@ export function boot(theme) {
       const q = parts[i];
       if (q.delay > 0) { q.delay -= dt; continue; }
       q.life -= dt;
-      if (q.life <= 0 || q.y > H + 40) { parts.splice(i, 1); continue; }
+      if (q.life <= 0 || (q.type === 5 ? q.y < -40 : q.y > H + 40)) { parts.splice(i, 1); continue; }
       const k = q.life / q.max;
       if (q.type === 0) {
         q.x += q.vx * dt; q.y += q.vy * dt; q.vy *= 1 - dt * 0.8;
@@ -375,6 +376,14 @@ export function boot(theme) {
         g2.save(); g2.translate(q.x, q.y); g2.rotate(q.rot);
         g2.beginPath(); g2.moveTo(-q.s, 0); g2.quadraticCurveTo(0, -w, q.s, 0); g2.quadraticCurveTo(0, w, -q.s, 0); g2.fill();
         g2.restore();
+      } else if (q.type === 5) {
+        q.ph += dt * 2.6;
+        q.x += (q.vx + Math.sin(q.ph) * 26) * dt; q.y += q.vy * dt;
+        g2.globalAlpha = Math.min(1, q.life * 1.5) * 0.9;
+        g2.fillStyle = 'rgba(255,255,255,.22)'; g2.strokeStyle = q.color; g2.lineWidth = Math.max(1.5, q.s * 0.14);
+        g2.beginPath(); g2.arc(q.x, q.y, q.s, 0, Math.PI * 2); g2.fill(); g2.stroke();
+        g2.fillStyle = '#fff';
+        g2.beginPath(); g2.arc(q.x - q.s * 0.36, q.y - q.s * 0.36, q.s * 0.2, 0, Math.PI * 2); g2.fill();
       } else {
         g2.globalAlpha = k * 0.7;
         g2.strokeStyle = '#fff';
