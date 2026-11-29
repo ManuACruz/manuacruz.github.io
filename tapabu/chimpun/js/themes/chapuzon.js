@@ -4,7 +4,7 @@
 // Mats: starfish (plain), boat (bouncy, the tune in thirds), anchor (deep, slow, rolled, with
 // echo), coral (fast).
 
-import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=9';
+import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=10';
 
 // ---------- figures ----------
 const dots = (pts, r, c) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join('');

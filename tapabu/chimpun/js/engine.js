@@ -12,11 +12,12 @@
 // A theme supplies: song (tempo, bar length, chords), parts (one per figure: patterns per mat),
 // mats (echo / room per mat), optional voices of its own, and the touch, start and ending sounds.
 
-import INDEX from '../samples/index.js?v=9';
-import { createOutput } from './output.js?v=9';
+import INDEX from '../samples/index.js?v=10';
+import { createOutput } from './output.js?v=10';
 
 const SAMPLE_BASE = new URL('../samples/', import.meta.url);
-const LOOK = 0.13; // how far ahead notes are handed to the audio clock
+const LOOK = 0.2;  // how far ahead notes are handed to the audio clock
+const SAFE = 0.03; // a step closer than this (or already past) is dropped, not played late
 const MASTER = 0.5; // overall level going into the output stage
 const CROWD = 0.4;      // n figures playing are turned down by n to this power (0.5 would keep the power the same)
 const CROWD_BASS = 1.5; // dB of low end taken off for each figure after the first
@@ -173,12 +174,15 @@ export function createEngine(ctx, theme, opts = {}) {
   };
 
   // Room
+  // On phones (opts.light) the room is mono and a little shorter: half the work or less, and
+  // a phone speaker is mono anyway. opts.dry leaves the room and the echo out (for testing).
   const room = theme.room || songs[0].song.room || {};
   const conv = ctx.createConvolver();
   {
-    const n = Math.floor(sr * (room.len || 1.3));
-    const ir = ctx.createBuffer(2, n, sr);
-    for (let c = 0; c < 2; c++) {
+    const n = Math.floor(sr * Math.min(room.len || 1.3, opts.light ? 1.6 : 9));
+    const chans = opts.light ? 1 : 2;
+    const ir = ctx.createBuffer(chans, n, sr);
+    for (let c = 0; c < chans; c++) {
       const d = ir.getChannelData(c);
       for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3) * Math.min(1, i / (sr * 0.004));
     }
@@ -186,7 +190,7 @@ export function createEngine(ctx, theme, opts = {}) {
   }
   const revIn = gainNode(1);
   const revOut = gainNode(room.level ?? 0.6);
-  revIn.connect(conv); conv.connect(revOut); revOut.connect(master);
+  if (!opts.dry) { revIn.connect(conv); conv.connect(revOut); revOut.connect(master); }
 
   // Echo
   const echoIn = gainNode(1);
@@ -196,7 +200,7 @@ export function createEngine(ctx, theme, opts = {}) {
   const echoFb = gainNode(0.36);
   const echoOut = gainNode(0.7);
   echoIn.connect(delay); delay.connect(echoLp); echoLp.connect(echoFb); echoFb.connect(delay);
-  echoLp.connect(echoOut); echoOut.connect(master);
+  if (!opts.dry) { echoLp.connect(echoOut); echoOut.connect(master); }
 
   function makeStrip(rev) {
     const input = gainNode(1);
@@ -464,13 +468,24 @@ export function createEngine(ctx, theme, opts = {}) {
       if (len) onNote(id, t, len);
     }
   }
+  // Notes are handed to the audio clock a little ahead of time. If the page was busy and a
+  // step's moment has gone by, the step is dropped: played late, the missed steps would all
+  // land at once, as a pop. Figures then join whatever long note they should be holding.
+  let lastTick = 0, worstGap = 0, dropped = 0;
   function tick() {
     if (!running) return;
     const now = ctx.currentTime;
-    if (stepTime(stepIdx) < now - 0.2) stepIdx += Math.ceil((now - stepTime(stepIdx)) / cur.SD);
+    if (lastTick) worstGap = Math.max(worstGap, now - lastTick);
+    lastTick = now;
+    let missed = 0;
+    while (stepTime(stepIdx) < now + SAFE) { stepIdx++; missed++; }
+    if (missed) {
+      dropped += missed;
+      for (const id of IDS) voices[id].entered = true;
+    }
     let tt;
     while ((tt = stepTime(stepIdx)) < now + LOOK) {
-      doStep(stepIdx, Math.max(tt, now + 0.005));
+      doStep(stepIdx, tt);
       stepIdx++;
     }
   }
@@ -479,6 +494,7 @@ export function createEngine(ctx, theme, opts = {}) {
     cur = songs[songIdx];
     delay.delayTime.setValueAtTime(cur.SD * (cur.song.echoSteps || 3), ctx.currentTime);
     running = true;
+    lastTick = 0;
     t0 = ctx.currentTime + 0.06;
     stepIdx = 0;
     curStep = 0;
@@ -633,7 +649,13 @@ export function createEngine(ctx, theme, opts = {}) {
     ctx, start, stop, setVoice, setPan, hello, tok, chime, tada, applause, hush, prepare, doStep,
     isRunning: () => running,
     // for the ?debug readout: figures playing, and dB the output stage is taking off
-    stats: () => ({ on: crowdSize, ...output.meters() }),
+    // gap: the longest the clock went unserved since last asked (ms); dropped: steps skipped
+    // because the page was too busy to schedule them in time.
+    stats: () => {
+      const s = { on: crowdSize, gap: Math.round(worstGap * 1000), dropped, ...output.meters() };
+      worstGap = 0;
+      return s;
+    },
     bpm: () => cur.song.bpm,
     songCount: songs.length,
     // The next start() plays song i (for testing; normally the songs just take turns).

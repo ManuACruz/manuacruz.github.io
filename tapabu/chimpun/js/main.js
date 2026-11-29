@@ -6,7 +6,7 @@
 // Figures can be dragged; a short tap also makes one hop to the next place (a mat, then the
 // next mat, and after all four back to the shelf), so small hands that cannot drag yet can play.
 
-import { createEngine, loadSamples } from './engine.js?v=9';
+import { createEngine, loadSamples } from './engine.js?v=10';
 
 const MIN_SONG_MS = 1500; // a song shorter than this ends without applause
 
@@ -464,35 +464,47 @@ export function boot(theme) {
   // many figures play, how many dB the compressor and limiter take off (worst in the last
   // second; a limiter that stays at 0 is idle), and, where the browser tells, how busy the
   // audio thread is and how often it failed to keep up.
-  function debugReadout(ctx) {
+  function debugReadout(ctx, light, q) {
     const box = document.createElement('div');
-    box.style.cssText = 'position:absolute;left:6px;top:6px;z-index:99;font:12px/1.35 monospace;color:#fff;background:rgba(0,0,0,.6);padding:4px 7px;border-radius:6px;pointer-events:none;white-space:pre';
+    box.style.cssText = 'position:absolute;left:6px;top:6px;z-index:99;font:12px/1.35 monospace;color:#fff;background:rgba(0,0,0,.6);padding:4px 7px;border-radius:6px;pointer-events:none;white-space:pre-wrap;max-width:calc(100% - 12px)';
     app.appendChild(box);
     const version = new URL(import.meta.url).searchParams.get('v') || '?';
-    let comp = 0, lim = 0, load = null, ticks = 0;
+    let comp = 0, lim = 0, gap = 0, load = null, ticks = 0;
+    // If the audio thread cannot keep up, its clock falls behind the wall clock.
+    const p0 = performance.now(), c0 = ctx.currentTime;
+    let lagThen = 0;
     try {
       ctx.renderCapacity.addEventListener('update', (e) => { load = e; });
       ctx.renderCapacity.start({ updateInterval: 1 });
     } catch { /* this browser does not report it */ }
     setInterval(() => {
       const s = engine.stats();
-      comp = Math.max(comp, s.comp); lim = Math.max(lim, s.limiter);
+      comp = Math.max(comp, s.comp); lim = Math.max(lim, s.limiter); gap = Math.max(gap, s.gap);
       if (++ticks % 10) return;
       const busy = load ? `load ${Math.round(load.averageLoad * 100)}% peak ${Math.round(load.peakLoad * 100)}% dropouts ${Math.round(load.underrunRatio * 100)}%` : 'load: not reported';
-      box.textContent = `v${version}  ${theme.id}  ${ctx.sampleRate} Hz  buffer ${Math.round((ctx.baseLatency || 0) * 1000)} ms
-figures ${s.on}  compressor -${comp.toFixed(1)} dB  limiter -${lim.toFixed(1)} dB
-${busy}`;
-      comp = 0; lim = 0;
+      const lag = Math.round(performance.now() - p0 - (ctx.currentTime - c0) * 1000);
+      box.textContent = [
+        `v${version}  ${theme.id}  ${ctx.sampleRate} Hz  buffer ${Math.round((ctx.baseLatency || 0) * 1000)} ms  ${light ? 'light' : 'full'}${q.has('dry') ? ' dry' : ''}`,
+        `figures ${s.on}  compressor -${comp.toFixed(1)} dB  limiter -${lim.toFixed(1)} dB`,
+        `audio behind ${lag} ms (+${lag - lagThen} this second)  page stall ${gap} ms  steps dropped ${s.dropped}`,
+        busy,
+      ].join('\n');
+      comp = 0; lim = 0; gap = 0; lagThen = lag;
     }, 100);
   }
   function begin() {
     if (started) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch { /* older Safari */ } }
-    const ctx = new AC({ latencyHint: 'balanced' });
+    // Phones get a large audio buffer and a lighter room: dropouts are what crackle there, and
+    // a few more milliseconds before a touch sounds do not matter. For testing on a device:
+    // ?dry leaves the room and echo out, ?heavy keeps the desktop settings.
+    const q = new URLSearchParams(location.search);
+    const light = window.matchMedia('(pointer: coarse)').matches && !q.has('heavy');
+    const ctx = new AC({ latencyHint: light ? 'playback' : 'balanced' });
     engine = createEngine(ctx, theme, {
       onNote: (id, t, len) => queue.push({ id, t, len }),
-      samples,
+      samples, light, dry: q.has('dry'),
     });
     engine.resume();
     engine.chime();
@@ -500,7 +512,7 @@ ${busy}`;
     lastIdle = performance.now();
     startEl.classList.add('gone');
     setTimeout(() => engine.prepare(), 400);
-    if (new URLSearchParams(location.search).has('debug')) debugReadout(ctx);
+    if (q.has('debug')) debugReadout(ctx, light, q);
     keepAwake();
     if (window.matchMedia('(pointer: coarse)').matches && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
