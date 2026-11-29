@@ -12,12 +12,14 @@
 // A theme supplies: song (tempo, bar length, chords), parts (one per figure: patterns per mat),
 // mats (echo / room per mat), optional voices of its own, and the touch, start and ending sounds.
 
-import INDEX from '../samples/index.js?v=10';
-import { createOutput } from './output.js?v=10';
+import INDEX from '../samples/index.js?v=11';
+import { createOutput } from './output.js?v=11';
 
 const SAMPLE_BASE = new URL('../samples/', import.meta.url);
 const LOOK = 0.2;  // how far ahead notes are handed to the audio clock
 const SAFE = 0.03; // a step closer than this (or already past) is dropped, not played late
+const STAGGER = 0.0025; // seconds between one figure's note and the next figure's on the same step
+const END = 0.5;        // level of the closing chord and the clapping
 const MASTER = 0.5; // overall level going into the output stage
 const CROWD = 0.4;      // n figures playing are turned down by n to this power (0.5 would keep the power the same)
 const CROWD_BASS = 1.5; // dB of low end taken off for each figure after the first
@@ -150,6 +152,26 @@ export function createEngine(ctx, theme, opts = {}) {
   crowdShelf.type = 'lowshelf'; crowdShelf.frequency.value = 260; crowdShelf.gain.value = 0;
   mix.connect(crowdShelf); crowdShelf.connect(output.input);
   const master = mix;
+  // On a phone the two channels are two tiny speakers, often an earpiece and a main one. Six
+  // figures on the same mat used to sit on the same side and load one of them alone, so
+  // phones (opts.light) keep everything close to the middle. opts.wide brings the spread back.
+  const WIDTH = opts.light && !opts.wide ? 0.2 : 1;
+  // For the ?debug readout: the loudest moment in each channel lately, in dB.
+  let taps = null;
+  function levels() {
+    if (!taps) {
+      const split = ctx.createChannelSplitter(2);
+      crowdShelf.connect(split);
+      taps = [0, 1].map((c) => { const a = ctx.createAnalyser(); a.fftSize = 2048; split.connect(a, c); return a; });
+      taps.buf = new Float32Array(2048);
+    }
+    return taps.map((a) => {
+      a.getFloatTimeDomainData(taps.buf);
+      let pk = 0;
+      for (const x of taps.buf) pk = Math.max(pk, Math.abs(x));
+      return 20 * Math.log10(pk || 1e-6);
+    });
+  }
   let crowdSize = 0;
   function crowd() {
     let n = 0;
@@ -460,12 +482,16 @@ export function createEngine(ctx, theme, opts = {}) {
   function doStep(i, t) {
     curStep = i;
     const ch = chordAt(i);
+    // Each figure plays a hair after the one before it, as players do. Six notes that start in
+    // the very same instant add up to one sharp spike; a few milliseconds apart they do not.
+    let k = 0;
     for (const id of IDS) {
       const v = voices[id];
       if (v.zone < 0) continue;
-      const len = playPart(v, i, t, ch);
+      const tv = t + k++ * STAGGER;
+      const len = playPart(v, i, tv, ch);
       v.entered = false;
-      if (len) onNote(id, t, len);
+      if (len) onNote(id, tv, len);
     }
   }
   // Notes are handed to the audio clock a little ahead of time. If the page was busy and a
@@ -533,7 +559,7 @@ export function createEngine(ctx, theme, opts = {}) {
   }
   function setPan(id, pan) {
     const p = voices[id].strip.pan;
-    if (p) p.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)), ctx.currentTime, 0.05);
+    if (p) p.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)) * WIDTH, ctx.currentTime, 0.05);
   }
 
   // The figure's own sound, once, when it is touched.
@@ -558,7 +584,7 @@ export function createEngine(ctx, theme, opts = {}) {
   function tok(x01) {
     const k = cur.def.tok || theme.tok;
     const i = Math.max(0, Math.min(k.notes.length - 1, Math.floor(x01 * k.notes.length)));
-    if (free.pan) free.pan.pan.setTargetAtTime(x01 * 1.2 - 0.6, ctx.currentTime, 0.01);
+    if (free.pan) free.pan.pan.setTargetAtTime((x01 * 1.2 - 0.6) * WIDTH, ctx.currentTime, 0.01);
     V[k.voice](free.input, ctx.currentTime + 0.01, k.notes[i], 0.3, k.vel ?? 0.55);
   }
   function chime() {
@@ -569,8 +595,13 @@ export function createEngine(ctx, theme, opts = {}) {
   // The closing chord. Returns when the clapping should start.
   function tada(at) {
     if (free.pan) free.pan.pan.setTargetAtTime(0, ctx.currentTime, 0.01);
-    return (cur.def.ending || theme.ending).play(V, free.input, at || ctx.currentTime + 0.03);
+    return (cur.def.ending || theme.ending).play(V, endBus, at || ctx.currentTime + 0.03);
   }
+  // The closing chord and the clapping have a level of their own: they are many sounds at once
+  // with nothing else playing, and would otherwise be the loudest moment of the game.
+  const endBus = gainNode(END);
+  const endRoom = gainNode(0.2);
+  endBus.connect(master); endBus.connect(endRoom); endRoom.connect(revIn);
 
   // ---- applause ----
   // A crowd of people, each clapping at their own speed and with their own hand sound,
@@ -633,7 +664,7 @@ export function createEngine(ctx, theme, opts = {}) {
     const send = gainNode(0.12);
     if (clapCfg.lowpass) { const lp = filter('lowpass', clapCfg.lowpass, 0.5); s.connect(lp); lp.connect(g); }
     else s.connect(g);
-    g.connect(master); g.connect(send); send.connect(revIn);
+    g.connect(endBus); g.connect(send); send.connect(revIn);
     s.start(at || ctx.currentTime + 0.05);
     clapNow = { s, g };
   }
@@ -648,6 +679,7 @@ export function createEngine(ctx, theme, opts = {}) {
   return {
     ctx, start, stop, setVoice, setPan, hello, tok, chime, tada, applause, hush, prepare, doStep,
     isRunning: () => running,
+    levels,
     // for the ?debug readout: figures playing, and dB the output stage is taking off
     // gap: the longest the clock went unserved since last asked (ms); dropped: steps skipped
     // because the page was too busy to schedule them in time.
