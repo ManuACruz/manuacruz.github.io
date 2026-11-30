@@ -33,7 +33,7 @@ export default {
   shake_hi_down: [[0, "perc/shake_hi_down.mp3"]],
   shake_hi_up: [[0, "perc/shake_hi_up.mp3"]],
   shake_up: [[0, "perc/shake_up.mp3"]],
-  steel: [[60.11, "steel/60.mp3"], [61.75, "steel/62.mp3"], [63.91, "steel/64.mp3"], [64.92, "steel/65.mp3"], [66.97, "steel/67.mp3"], [69.06, "steel/69.mp3"], [71.11, "steel/71.mp3"], [71.89, "steel/72.mp3"], [73.96, "steel/74.mp3"], [76.13, "steel/76.mp3"], [76.98, "steel/77.mp3"], [79.12, "steel/79.mp3"], [80.75, "steel/81.mp3"], [83.08, "steel/83.mp3"]],
+  steel: [[60.11, "steel/60.mp3"], [62.07, "steel/62.mp3"], [64.89, "steel/65.mp3"], [66.95, "steel/67.mp3"], [71.86, "steel/72.mp3"], [73.92, "steel/74.mp3"], [79.14, "steel/79.mp3"], [80.73, "steel/81.mp3"]],
   timpani: [[41.5, "timpani/42.mp3"], [46.8, "timpani/47.mp3"], [49.5, "timpani/50.mp3"], [52.4, "timpani/52.mp3"], [54.6, "timpani/55.mp3"]],
   trombone: [[46.0, "trombone/46.mp3"], [50.0, "trombone/50.mp3"], [52.99, "trombone/53.mp3"], [60.0, "trombone/60.mp3"], [63.0, "trombone/63.mp3"], [65.0, "trombone/65.mp3"]],
   trumpet: [[60.0, "trumpet/60.mp3"], [63.01, "trumpet/63.mp3"], [67.04, "trumpet/67.mp3"], [70.04, "trumpet/70.mp3"], [74.07, "trumpet/74.mp3"], [76.99, "trumpet/77.mp3"], [81.05, "trumpet/81.mp3"], [84.0, "trumpet/84.mp3"]],
