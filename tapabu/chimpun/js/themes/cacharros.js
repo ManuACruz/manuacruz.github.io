@@ -3,7 +3,7 @@
 // the lids and the kettle's whistle are synthesised.
 // Mats: plate (plain), fried egg (bouncy), water drop (high and slow, with echo), flame (fast).
 
-import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=13';
+import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=14';
 
 // ---------- figures ----------
 const DARK = '#4b4654';
