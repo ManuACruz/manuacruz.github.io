@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<style>.m1{display:none}</style>
+<rect width="120" height="120" rx="26" fill="#1d949c"/>
+<svg x="11" y="9" width="98" height="98" viewBox="-12 -12 124 124">
+<defs><g id="sil-parrot"><ellipse cx="43" cy="17" rx="5.5" ry="11" transform="rotate(-22 43 17)"/><ellipse cx="57" cy="17" rx="5.5" ry="11" transform="rotate(22 57 17)"/><ellipse cx="50" cy="14" rx="5.5" ry="12"/><circle cx="50" cy="57" r="36"/></g></defs>
+<ellipse cx="50" cy="103" rx="38" ry="6.5" fill="#000" opacity=".2"/>
+<use href="#sil-parrot" transform="translate(0 6)" fill="#b98a4f" stroke="#b98a4f" stroke-width="9" stroke-linejoin="round"/>
+<use href="#sil-parrot" fill="#f2d6a6" stroke="#f2d6a6" stroke-width="9" stroke-linejoin="round"/>
+<use href="#sil-parrot" fill="#e8473c"/>
+<ellipse cx="17" cy="62" rx="7" ry="15" transform="rotate(14 17 62)" fill="#ffd23f"/><ellipse cx="83" cy="62" rx="7" ry="15" transform="rotate(-14 83 62)" fill="#ffd23f"/>
+<ellipse cx="18" cy="72" rx="4.5" ry="9" transform="rotate(20 18 72)" fill="#3f8fe0"/><ellipse cx="82" cy="72" rx="4.5" ry="9" transform="rotate(-20 82 72)" fill="#3f8fe0"/>
+<path d="M41 80 q3 3.5 6 0 M53 80 q3 3.5 6 0 M47 86.5 q3 3.5 6 0" fill="none" stroke="#c2332a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="36" cy="47" r="12.5" fill="#fff8ee"/><circle cx="64" cy="47" r="12.5" fill="#fff8ee"/>
+<path class="m0" d="M44.5 62 H55.5 L50 70 Z" fill="#3b2a1f" stroke="#3b2a1f" stroke-width="2" stroke-linejoin="round"/>
+<g class="m1"><path d="M44 65 H56 L50 77 Z" fill="#3b2a1f" stroke="#3b2a1f" stroke-width="2" stroke-linejoin="round"/><ellipse cx="50" cy="69" rx="3" ry="2.2" fill="#ff6f86"/></g>
+<path d="M40 53 Q50 44 60 53 Q58 63 50 67.5 Q42 63 40 53 Z" fill="#f7e9c8"/>
+<circle cx="36" cy="47" r="4.4" fill="#3b2a1f"/><circle cx="34.68" cy="45.46" r="1.4080000000000001" fill="#fff"/><circle cx="64" cy="47" r="4.4" fill="#3b2a1f"/><circle cx="62.68" cy="45.46" r="1.4080000000000001" fill="#fff"/></svg>
+</svg>

@@ -150,6 +150,35 @@ function buildPanel(game) {
   play.href = game.url;
   play.textContent = `Play ${game.name}`;
 
+  // A game with several versions lists them, each with its own link, instead of one Play button.
+  if (game.versions) {
+    const box = el.querySelector('.panel-versions');
+    box.hidden = false;
+    box.querySelector('.versions-title').textContent = game.versions.title;
+    box.querySelector('.versions').append(
+      ...game.versions.list.map((v) => {
+        const a = document.createElement('a');
+        a.className = 'version';
+        a.href = v.url;
+        a.setAttribute('aria-label', `Play ${v.name}`);
+        const img = new Image();
+        img.src = v.icon;
+        img.alt = '';
+        img.decoding = 'async';
+        const body = document.createElement('span');
+        body.className = 'version-body';
+        const name = document.createElement('strong');
+        name.textContent = v.name;
+        const text = document.createElement('span');
+        text.textContent = v.text;
+        body.append(name, text);
+        a.append(img, body);
+        return a;
+      })
+    );
+    el.querySelector('.panel-play').hidden = true;
+  }
+
   el.querySelector('.panel-close').addEventListener('click', () => close(true));
   return el;
 }
