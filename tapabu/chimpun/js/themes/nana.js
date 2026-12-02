@@ -2,7 +2,7 @@
 // beats. Figures sleep with their eyes shut and open them on each note. Mats: house (plain),
 // tree (rocking), mountain (high and slow, with echo), waves (flowing).
 
-import { INK, MOUTH, TONGUE, cut, shape, brush, dab, sleepyEyes, mouthUnder, icon } from '../art.js?v=16';
+import { INK, MOUTH, TONGUE, cut, shape, brush, dab, sleepyEyes, mouthUnder, icon } from '../art.js?v=17';
 
 // ---------- figures ----------
 // Everybody is asleep: eyes shut while quiet (sleepyEyes), open on each note. Mouths stay

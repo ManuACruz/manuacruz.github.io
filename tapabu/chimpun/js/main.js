@@ -6,7 +6,8 @@
 // Figures can be dragged; a short tap also makes one hop to the next place (a mat, then the
 // next mat, and after all four back to the shelf), so small hands that cannot drag yet can play.
 
-import { loadStems, createPlayer } from './player.js?v=16';
+import { loadStems, createPlayer } from './player.js?v=17';
+import { pictures } from './pictures.js?v=17';
 
 const MIN_SONG_MS = 1500; // a song shorter than this ends without applause
 
@@ -52,7 +53,7 @@ export function boot(theme) {
   if (look.page) document.documentElement.style.background = document.body.style.background = look.page;
 
   let W = 0, H = 0, size = 90, pad = 10, dpr = 1;
-  let stage = null;
+  let stage = null, laidOut = false;
   let engine = null, started = false;
   let songActive = false, songStart = 0, cheerUntil = 0;
   let zTop = 10, lastIdle = 0, idleTurn = 0, dirty = false;
@@ -86,11 +87,16 @@ export function boot(theme) {
       pop: 0, popV: 0, tilt: 0, tiltV: 0, vx: 0,
     };
   });
+  const fitPictures = pictures(pieces.map((p, i) => ({ el: p.el, svg: theme.figures[i].svg })));
   const byId = Object.fromEntries(pieces.map((p) => [p.id, p]));
 
   // ---------- layout ----------
-  function layout(first) {
-    W = app.clientWidth; H = app.clientHeight;
+  function layout(first = !laidOut) {
+    // While a phone turns, goes full screen or switches apps the page can measure as nothing
+    // for a moment. Keep the last good layout; the resize that follows brings the real size.
+    const w = app.clientWidth, h = app.clientHeight;
+    if (w < 120 || h < 120) return;
+    W = w; H = h;
     const cs = getComputedStyle(probe);
     const sa = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
     pad = Math.round(Math.max(8, Math.min(W, H) * 0.022));
@@ -123,7 +129,11 @@ export function boot(theme) {
       p.home = { x: tx + (c + 0.5) * tw / best.c, y: ty + (r + 0.5) * th / best.r };
       const d = size * 0.96;
       Object.assign(slots[i].style, { left: p.home.x - d / 2 + 'px', top: p.home.y - d / 2 + size * 0.04 + 'px', width: d + 'px', height: d + 'px' });
-      if (p.held != null) return;
+      if (p.held != null) { // in the hand: only keep it on the screen
+        const m = size * 0.4;
+        p.x = clamp(p.x, m, W - m); p.y = clamp(p.y, m, H - m);
+        return;
+      }
       if (p.zone < 0) { p.x = p.home.x; p.y = p.home.y; }
       else if (p.rel) {
         const zr = zones[p.zone].rect;
@@ -132,9 +142,12 @@ export function boot(theme) {
       }
       if (first) { p.dx = p.x; p.dy = p.y; }
     });
+    laidOut = true;
+    fitPictures(size, Math.min(window.devicePixelRatio || 1, 3));
 
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
+    const fw = Math.round(W * dpr), fh = Math.round(H * dpr);
+    if (fx.width !== fw || fx.height !== fh) { fx.width = fw; fx.height = fh; }
     g2.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -281,8 +294,9 @@ export function boot(theme) {
 
   // ---------- touch ----------
   function onDown(e) {
-    if (!started) return;
+    if (!started || !laidOut) return;
     e.preventDefault();
+    if (heldBy.has(e.pointerId)) onUp(e); // its lift was never reported: put that figure down first
     engine.resume();
     const x = e.clientX, y = e.clientY;
     const p = pick(x, y);
@@ -291,6 +305,7 @@ export function boot(theme) {
       engine.tok(x / W);
       return;
     }
+    try { app.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
     p.held = e.pointerId;
     heldBy.set(e.pointerId, p);
     p.gx = p.x - x; p.gy = p.y - y; p.sx = x; p.sy = y; p.moved = 0; p.downAt = performance.now();
@@ -331,6 +346,7 @@ export function boot(theme) {
   app.addEventListener('pointermove', onMove);
   app.addEventListener('pointerup', onUp);
   app.addEventListener('pointercancel', onUp);
+  app.addEventListener('lostpointercapture', onUp);
   window.addEventListener('blur', releaseAll);
   for (const type of ['touchstart', 'touchmove']) {
     app.addEventListener(type, (e) => { if (started) e.preventDefault(); }, { passive: false });
@@ -436,9 +452,12 @@ export function boot(theme) {
   }
 
   let last = 0;
+  // The next frame is asked for first, so an error in one frame can never stop the rest.
   function frame(ts) {
-    const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+    requestAnimationFrame(frame);
+    const dt = clamp((ts - last) / 1000 || 0.016, 0.001, 0.05);
     last = ts;
+    if (!laidOut) { layout(); return; }
     if (engine) {
       const now = engine.now();
       while (queue.length && queue[0].t <= now) fire(queue.shift(), ts);
@@ -492,7 +511,6 @@ export function boot(theme) {
       if (p.zone < 0) hop(p, 0.2, 0.45);
     }
     drawParts(dt);
-    requestAnimationFrame(frame);
   }
 
   // ---------- start ----------
@@ -550,10 +568,12 @@ export function boot(theme) {
     if (document.visibilityState === 'hidden') { releaseAll(); engine.suspend(); }
     else { engine.resume(); keepAwake(); }
   });
-  window.addEventListener('resize', () => layout(false));
-  window.addEventListener('orientationchange', () => setTimeout(() => layout(false), 250));
+  window.addEventListener('resize', () => layout());
+  window.addEventListener('orientationchange', () => setTimeout(() => layout(), 250));
+  // every change of the game's own size, also those that come with no resize event
+  if (window.ResizeObserver) new ResizeObserver(() => layout()).observe(app);
 
-  layout(true);
+  layout();
   requestAnimationFrame(frame);
 
   // For testing from the console.

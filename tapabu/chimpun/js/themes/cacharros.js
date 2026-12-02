@@ -4,7 +4,7 @@
 // Mats: fork and knife (plain, id `plate`), fried egg (bouncy), bubbles (high and slow, with
 // echo, id `drop`), flame (fast).
 
-import { INK, TONGUE, MOUTH, WOOD, cut, shape, brush, eyes, icon } from '../art.js?v=16';
+import { INK, TONGUE, MOUTH, WOOD, cut, shape, brush, eyes, icon } from '../art.js?v=17';
 
 // ---------- figures ----------
 // Hand-cut kitchen things (see tools/art/STYLE.md). Each one is the whole object with a small

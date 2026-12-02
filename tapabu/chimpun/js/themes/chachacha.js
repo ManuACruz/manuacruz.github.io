@@ -6,7 +6,7 @@
 // the chord changes twice a bar. Mats: palm (as written), pineapple (cha-cha-chá), shell
 // (bolero, soft, with echo), chili (mambo, with the piano montuno and the bass tumbao).
 
-import { INK, TONGUE, MOUTH, cut, shape, blob, brush, dab, eyes, mouthSings, mouthUnder, icon } from '../art.js?v=16';
+import { INK, TONGUE, MOUTH, cut, shape, blob, brush, dab, eyes, mouthSings, mouthUnder, icon } from '../art.js?v=17';
 
 // ---------- figures ----------
 // Hand-cut tokens (tools/art/STYLE.md). Outlines are rough and lopsided; faces are mirrored

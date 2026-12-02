@@ -6,7 +6,7 @@
 // The mouse, the robin and the top hat keep the ids `woodpecker`, `cricket` and `fan`: the
 // recorded music is keyed to them.
 
-import { INK, TONGUE, MOUTH, cut, shape, brush, dab, eyes, mouthSings, icon } from '../art.js?v=16';
+import { INK, TONGUE, MOUTH, cut, shape, brush, dab, eyes, mouthSings, icon } from '../art.js?v=17';
 
 // ---------- figures ----------
 // Hand-cut tokens (tools/art/STYLE.md): a rough sawn outline, organic paint inside it, a tidy

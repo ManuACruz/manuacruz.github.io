@@ -2,8 +2,8 @@
 // beats with a little swing. Mats: sun (plain), flower (bouncy), cloud (high, slow, with
 // echo), leaf (fast).
 
-import { WOOD, TONGUE, MOUTH, icon, token, shape, dab, mouthUnder, squeeze } from '../art.js?v=16';
-import art from './band.art.js?v=16';
+import { WOOD, TONGUE, MOUTH, icon, token, shape, dab, mouthUnder, squeeze } from '../art.js?v=17';
+import art from './band.art.js?v=17';
 
 // ---------- figures ----------
 // The tokens are stored art, drawn by hand on the Illustrator sheet (art/chimpun-art.svg) and

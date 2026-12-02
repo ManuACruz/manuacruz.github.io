@@ -4,7 +4,7 @@
 // Mats: starfish (plain), boat (bouncy, the tune in thirds), anchor (deep, slow, rolled, with
 // echo), coral (fast).
 
-import { INK, MOUTH, TONGUE, cut, shape, brush, dab, eyes, icon } from '../art.js?v=16';
+import { INK, MOUTH, TONGUE, cut, shape, brush, dab, eyes, icon } from '../art.js?v=17';
 
 // ---------- figures ----------
 // Hand-cut tokens (see tools/art/STYLE.md). The fish is seen from the side and has one eye;

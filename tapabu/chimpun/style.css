@@ -82,6 +82,11 @@ html, body {
   will-change: transform;
 }
 .fig svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* the figures as pictures (js/pictures.js): the quiet one always shows, the singing one covers it */
+.fig .pic { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: opacity; }
+.fig .pic-sing { opacity: 0; }
+.fig.sing .pic-sing { opacity: 1; }
+/* the drawing itself, shown until the pictures are ready */
 .fig .m1 { opacity: 0; }
 .fig.sing .m1 { opacity: 1; }
 .fig.sing .m0 { opacity: 0; }
