@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>Chimpún</title>
-  <meta name="description" content="Chimpún: a music toy for one year olds. Put the animals on the mats and they play a song together." />
+  <title>Band</title>
+  <meta name="description" content="Band: a music toy for one year olds. Put the animals on the mats and they play a song together." />
   <meta name="theme-color" content="#e9c896" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,6 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="splash.css?v=15" />
 </head>
 <body>
   <div id="app">
@@ -25,6 +26,8 @@
       </span>
     </button>
   </div>
+  <div id="splash" class="splash" data-name="Band"></div>
+  <script type="module" src="js/splash.js?v=15"></script>
   <script type="module">
     import { boot } from './js/main.js?v=14';
     import theme from './js/themes/band.js?v=14';

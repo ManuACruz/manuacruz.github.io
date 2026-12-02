@@ -54,7 +54,7 @@ export const GAMES = [
     versions: {
       title: 'Six ways to play',
       list: [
-        { name: 'Chimpún', text: 'The band: six animals and a bright, bouncy song.', url: 'chimpun/', icon: 'media/chimpun-band.svg' },
+        { name: 'Band', text: 'The band: six animals and a bright, bouncy song.', url: 'chimpun/', icon: 'media/chimpun-band.svg' },
         { name: 'Nana', text: 'The lullaby: sleepy figures and a slow song for winding down.', url: 'chimpun/nana/', icon: 'media/chimpun-nana.svg' },
         { name: 'Chachachá', text: 'Salsa: tropical animals with congas, piano and trumpet.', url: 'chimpun/chachacha/', icon: 'media/chimpun-chachacha.svg' },
         { name: 'Tutti', text: 'The orchestra: Beethoven, Mozart and Vivaldi take turns.', url: 'chimpun/tutti/', icon: 'media/chimpun-tutti.svg' },

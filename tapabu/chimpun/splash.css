@@ -1,0 +1,123 @@
+/* The splash screen: "Chimpún" in small letters, the game's own name in the Tapabú title
+   style (one colour per letter), and the author's line. Same look and timing as the other
+   Tapabú games. The markup is one empty div in each page; js/splash.js fills and runs it.
+   The two fonts ship with the game: no outside requests. */
+
+@font-face {
+  font-family: 'Grandstander';
+  font-style: normal;
+  font-weight: 800;
+  font-display: block;
+  src: url(fonts/grandstander-latin-800-normal.woff2) format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url(fonts/nunito-latin-700-normal.woff2) format('woff2');
+}
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(6px, 1.8vmin, 16px);
+  background: #fff8ec;
+  opacity: 1;
+  transition: opacity 0.7s ease; /* must match FADE_MS in js/splash.js */
+  touch-action: none;
+}
+
+.splash.night { background: #262452; }
+
+.splash.out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* --n: the number of letters in the name, set by js/splash.js, so a long name still fits. */
+.splash-name {
+  display: flex;
+  font-family: 'Grandstander', 'Comic Sans MS', 'Chalkboard SE', cursive;
+  font-weight: 800;
+  font-size: clamp(34px, min(calc(84vw / (var(--n, 6) * 0.66)), 28vh), 180px);
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.splash-name span {
+  display: inline-block;
+  color: var(--c);
+  text-shadow: 0 0.06em 0 rgba(43, 35, 64, 0.12);
+  opacity: 0;
+}
+
+.splash-name span:nth-child(6n + 1) { --c: #ff7a6b; }
+.splash-name span:nth-child(6n + 2) { --c: #f5a623; }
+.splash-name span:nth-child(6n + 3) { --c: #5fd3b0; }
+.splash-name span:nth-child(6n + 4) { --c: #4aa8f0; }
+.splash-name span:nth-child(6n + 5) { --c: #b79cff; }
+.splash-name span:nth-child(6n + 6) { --c: #ff6fae; }
+
+.splash.in .splash-name span {
+  animation: splash-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+@keyframes splash-pop {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em) scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* "Chimpún", above the name. */
+.splash-over {
+  font-family: 'Grandstander', 'Comic Sans MS', 'Chalkboard SE', cursive;
+  font-weight: 800;
+  font-size: clamp(20px, min(7vw, 8vh), 54px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #a8876a;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.splash-by {
+  font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-weight: 700;
+  font-size: clamp(15px, 3.6vmin, 28px);
+  letter-spacing: 0.02em;
+  color: #8a8794;
+  opacity: 0;
+  transition: opacity 0.6s ease 0.65s;
+}
+
+.splash.in .splash-over,
+.splash.in .splash-by {
+  opacity: 1;
+}
+
+.splash.night .splash-over { color: #b9bdf0; }
+.splash.night .splash-by { color: #dfe4ff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .splash.in .splash-name span {
+    animation: splash-fade 0.5s ease both;
+    animation-delay: 0s;
+  }
+}
+
+@keyframes splash-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
