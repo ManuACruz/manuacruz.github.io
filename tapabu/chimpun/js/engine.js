@@ -12,8 +12,8 @@
 // A theme supplies: song (tempo, bar length, chords), parts (one per figure: patterns per mat),
 // mats (echo / room per mat), optional voices of its own, and the touch, start and ending sounds.
 
-import INDEX from '../samples/index.js?v=14';
-import { createOutput } from './output.js?v=14';
+import INDEX from '../samples/index.js?v=16';
+import { createOutput } from './output.js?v=16';
 
 const SAMPLE_BASE = new URL('../samples/', import.meta.url);
 const LOOK = 0.2;  // how far ahead notes are handed to the audio clock

@@ -1,91 +1,116 @@
 // Theme: the kitchen band (Cacharros). Six kitchen things on a checked tablecloth bang out a
 // bouncy shuffle. The wood clicks, shaker, scraper and struck glasses are recordings; the pot,
 // the lids and the kettle's whistle are synthesised.
-// Mats: plate (plain), fried egg (bouncy), water drop (high and slow, with echo), flame (fast).
+// Mats: fork and knife (plain, id `plate`), fried egg (bouncy), bubbles (high and slow, with
+// echo, id `drop`), flame (fast).
 
-import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=14';
+import { INK, TONGUE, MOUTH, WOOD, cut, shape, brush, eyes, icon } from '../art.js?v=16';
 
 // ---------- figures ----------
-const DARK = '#4b4654';
-const smile = (x, y, w = 6) => line(`M${x - w} ${y} Q${x} ${y + w} ${x + w} ${y}`, 2.7, INK, 'm0');
-const open = (x, y, r = 5.4) =>
-  `<g class="m1"><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.08}" fill="${INK}"/><ellipse cx="${x}" cy="${y + r * 0.5}" rx="${r * 0.6}" ry="${r * 0.4}" fill="${TONGUE}"/></g>`;
+// Hand-cut kitchen things (see tools/art/STYLE.md). Each one is the whole object with a small
+// face on it: dot eyes, a small smile while quiet, a small round "o" while it sings.
+const DARK = '#5a4a50'; // handles and knobs: the same warm charcoal on every piece
 
-const spoon = wrap('spoon',
-  `<ellipse cx="50" cy="35" rx="27" ry="31"/><rect x="42" y="58" width="16" height="40" rx="8"/>`,
-  '#d79a5c',
-  `<ellipse cx="50" cy="34" rx="20" ry="24" fill="#e6b47a"/>
-${line('M46.5 72 v15', 2.2, '#b97c42')}
-<circle cx="50" cy="91" r="2.8" fill="#8a5a2c"/>
-${eye(41, 31)}${eye(59, 31)}${cheek(33, 41, 4.8)}${cheek(67, 41, 4.8)}
-${smile(50, 42)}${open(50, 45.5)}`);
+// The quiet mouth: one small curved stroke. (cx, y) is the middle of the smile.
+const smile = (cx, y, w = 5.4) =>
+  brush([[cx - w, y - 1.5], [cx - w * 0.5, y + 1.3], [cx, y + 2.2], [cx + w * 0.5, y + 1.3], [cx + w, y - 1.5]], 2.7, INK, 'm0');
+// The singing mouth: a small round "o", red inside, the tongue at the bottom.
+const oh = (cx, y, r = 4.4) =>
+  `<g class="m1">${shape([[cx - r * 0.96, y - r * 0.08], [cx - r * 0.64, y - r * 0.86], [cx, y - r * 1.04], [cx + r * 0.64, y - r * 0.86],
+    [cx + r * 0.96, y - r * 0.08], [cx + r * 0.72, y + r * 0.82], [cx, y + r * 1.08], [cx - r * 0.72, y + r * 0.82]], MOUTH)}${
+    shape([[cx - r * 0.56, y + r * 0.62], [cx, y + r * 0.36], [cx + r * 0.56, y + r * 0.62], [cx + r * 0.4, y + r * 0.92], [cx, y + r * 1.0], [cx - r * 0.4, y + r * 0.92]], TONGUE)}</g>`;
+const mouth = (cx, y, r) => smile(cx, y) + oh(cx, y + 1.6, r);
+// One soft dab each side, mirrored.
+const cheeks = (cx, y, gap, c = '#f4a9b8') =>
+  brush([[cx - gap - 3.4, y - 0.7], [cx - gap + 3.4, y + 0.5]], 4.6, c) + brush([[cx + gap + 3.4, y - 0.7], [cx + gap - 3.4, y + 0.5]], 4.6, c);
 
-const whisk = wrap('whisk',
-  `<ellipse cx="50" cy="38" rx="29" ry="34"/><rect x="41" y="64" width="18" height="34" rx="9"/>`,
-  '#e6edf3',
-  `${line('M50 70 C18 58 20 10 50 6 C80 10 82 58 50 70 M50 70 C35 56 37 12 50 6 C63 12 65 56 50 70', 2.6, '#9db0c2')}
-<rect x="41" y="64" width="18" height="34" rx="9" fill="#e8553a"/>
-<rect x="41" y="64" width="18" height="7.5" rx="3.7" fill="#b9c3cd"/>
-${eye(40, 35)}${eye(60, 35)}${cheek(31, 45, 4.8)}${cheek(69, 45, 4.8)}
-${smile(50, 46)}${open(50, 49.5)}`);
+// A wooden spoon: the bowl on top, the handle down.
+const spoon = cut('spoon',
+  [[22, 38], [23.5, 24], [32, 12.5], [46, 6.5], [60, 8.5], [72, 17], [77.5, 30], [76.5, 44], [70, 56], [61, 64.5],
+   [58.5, 73], [58, 84], [57, 91.5], [50.5, 95.5], [44, 92.5], [42.5, 84], [42, 73], [40, 64.5], [29.5, 55.5], [23, 47]],
+  '#d79c62',
+  // the hollow of the bowl: the bowl's own shape, set in
+  shape([[29.5, 38], [30.5, 27], [37, 18], [47, 13.5], [58, 15], [66.5, 21.5], [70.5, 31], [69.5, 43], [64, 52.5], [55, 58], [45.5, 58.5], [36, 53.5], [31, 46.5]], '#e9bd89') +
+  cheeks(50, 44.5, 14) + eyes(50, 37, 10.5, 3.4) + mouth(50, 45));
 
-const pot = wrap('pot',
-  `<ellipse cx="9" cy="52" rx="9" ry="7"/><ellipse cx="91" cy="52" rx="9" ry="7"/><rect x="16" y="40" width="68" height="52" rx="14"/><rect x="12" y="32" width="76" height="14" rx="7"/>`,
-  '#ffb52e',
-  `<ellipse cx="9" cy="52" rx="9" ry="7" fill="${DARK}"/><ellipse cx="91" cy="52" rx="9" ry="7" fill="${DARK}"/>
-<rect x="16" y="40" width="68" height="52" rx="14" fill="#ffb52e"/>
-<rect x="12" y="32" width="76" height="14" rx="7" fill="#e8951a"/>
-<ellipse cx="50" cy="36.5" rx="31" ry="3.2" fill="#8a5210"/>
-${line('M25 55 v20', 4, '#ffd98a')}
-${eye(38, 62)}${eye(62, 62)}${cheek(28, 73)}${cheek(72, 73)}
-${smile(50, 73, 7)}${open(50, 77, 6)}`);
+// A whisk: a balloon of wires, a metal collar, a red handle.
+const WIRE = '#a9bac9';
+const whisk = cut('whisk',
+  [[23, 40], [24, 26], [31.5, 14], [43, 7], [54, 6], [66, 11], [74.5, 22], [77, 35], [74, 48], [67, 58], [59.5, 65, 1],
+   [59.5, 76], [59, 87], [55.5, 93.5], [49.5, 95], [43.5, 92.5], [41, 86], [41, 76], [41, 65, 1], [33, 58], [26, 49.5]],
+  '#eef2f4',
+  // wires: one along each edge, and the loop in the middle
+  brush([[44, 65], [33.5, 55], [27.5, 40], [29.5, 25], [38, 13.5], [49.5, 9.5]], 3, WIRE) +
+  brush([[56, 65], [66.5, 55], [72.5, 39], [70, 24], [61.5, 13.5], [50.5, 9.5]], 3, WIRE) +
+  brush([[48, 65], [42.5, 54], [40, 39], [42, 23], [49.6, 9.5]], 3, WIRE) +
+  brush([[52, 65], [57.5, 54], [60, 39], [58, 23], [50.4, 9.5]], 3, WIRE) +
+  shape([[30, 70, 1], [50, 69], [70, 70, 1], [70, 102, 1], [30, 102, 1]], '#e8604a') +
+  shape([[36, 62.5, 1], [50, 63.5], [64, 62.5, 1], [64, 70.5, 1], [50, 71.8], [36, 70.5, 1]], '#b3c0cc') +
+  eyes(50, 38, 16, 3.4) + mouth(50, 46.5, 4));
 
-const lid = wrap('lid',
-  `<circle cx="50" cy="20" r="10"/><rect x="45" y="24" width="10" height="12"/><path d="M8 74 Q8 34 50 32 Q92 34 92 74 Z"/><rect x="4" y="68" width="92" height="14" rx="7"/>`,
-  '#5cc4bd',
-  `<circle cx="50" cy="20" r="10" fill="${DARK}"/><rect x="45" y="24" width="10" height="12" fill="${DARK}"/>
-<path d="M8 74 Q8 34 50 32 Q92 34 92 74 Z" fill="#5cc4bd"/>
-<rect x="4" y="68" width="92" height="14" rx="7" fill="#3a9f98"/>
-${line('M19 59 Q22 45 35 40', 4, '#aee8e3')}
-${eye(38, 53)}${eye(62, 53)}${cheek(27, 61, 4.8)}${cheek(73, 61, 4.8)}
-${smile(50, 60, 5.5)}${open(50, 62.5, 4.6)}`);
+// A cooking pot with two handles.
+const pot = cut('pot',
+  [[12, 39.5], [14.5, 34.5], [32, 33], [50, 33.5], [68, 32.5], [85.5, 34], [88, 39.5], [85.5, 45], [83.5, 51, 1], [91.5, 51.5],
+   [94, 57.5], [91.5, 64.5], [83.5, 66, 1], [83, 80], [80, 89.5], [70, 93.5], [50, 94.5], [30, 94], [20, 89.5], [17, 80],
+   [16.5, 67.5, 1], [8.5, 67], [6, 60], [8.5, 53], [16.5, 52, 1], [14.5, 45.5]],
+  '#f9b53c',
+  shape([[-5, 48, 1], [16.5, 52, 1], [16.5, 67.5, 1], [-5, 72, 1]], DARK) +
+  shape([[105, 47, 1], [83.5, 51, 1], [83.5, 66, 1], [105, 70, 1]], DARK) +
+  // the rim
+  shape([[5, 25, 1], [95, 25, 1], [95, 46.2, 1], [50, 46.8], [5, 46.4, 1]], '#e3911f') +
+  cheeks(50, 76, 21.5, '#f6a07c') + eyes(50, 66, 13) + mouth(50, 75, 4.8));
 
-const kettle = wrap('kettle',
-  `<path d="M22 46 Q46 -4 70 46 L62 46 Q46 10 30 46 Z"/><circle cx="46" cy="34" r="7"/><path d="M72 58 L94 36 L99 45 L80 72 Z"/><ellipse cx="46" cy="64" rx="35" ry="30"/>`,
-  '#e8453a',
-  `<path d="M22 46 Q46 -4 70 46 L62 46 Q46 10 30 46 Z" fill="${DARK}"/><circle cx="46" cy="34" r="7" fill="${DARK}"/>
-<path d="M72 58 L94 36 L99 45 L80 72 Z" fill="#c7342b"/>
-<ellipse cx="46" cy="64" rx="35" ry="30" fill="#e8453a"/>
-<ellipse cx="46" cy="41" rx="19" ry="4.5" fill="#c7342b"/>
-${line('M18 60 Q20 50 28 45', 4, '#f58a7d')}
-<g class="m1"><circle cx="99" cy="27" r="5" fill="#fff"/><circle cx="104" cy="16" r="6.5" fill="#fff"/><circle cx="96" cy="8" r="4.5" fill="#fff"/></g>
-${eye(34, 62)}${eye(58, 62)}
-<circle cx="23" cy="72" r="5" fill="#ffc4ba" opacity=".75"/><circle cx="68" cy="72" r="5" fill="#ffc4ba" opacity=".75"/>
-${smile(46, 73)}<ellipse class="m1" cx="46" cy="76" rx="4.2" ry="4.7" fill="${INK}"/>`);
+// A pan lid: a shallow dome, a thin rim, a knob on top.
+const lid = cut('lid',
+  [[6, 84.5], [7.5, 79], [11, 77, 1], [12.5, 65], [19.5, 54.5], [31, 47.5], [43.5, 44.5, 1], [44.5, 39], [41.5, 33.5], [41, 26.5],
+   [45.5, 21], [52, 19.5], [57.5, 23], [59.5, 29.5], [56.5, 36], [56.5, 44, 1], [69.5, 47], [81, 54], [88, 64.5], [89.5, 76.5, 1],
+   [93, 78.5], [94, 84], [91.5, 89], [70, 90.5], [50, 90], [30, 91], [8.5, 89.5]],
+  '#63c4ba',
+  shape([[35, 0, 1], [65, 0, 1], [65, 44.2, 1], [35, 44.7, 1]], DARK) +
+  shape([[0, 78.3, 1], [25, 79], [50, 78.2], [75, 79.2], [100, 78.3, 1], [100, 100, 1], [0, 100, 1]], '#3f9f97') +
+  cheeks(50, 69.5, 22, '#f6b3c0') + eyes(50, 62, 13) + mouth(50, 69, 4));
 
-const glass = wrap('glass',
-  `<rect x="60" y="-6" width="9" height="44" rx="4.5" transform="rotate(16 64 16)"/><path d="M20 16 H80 L72 92 Q50 98 28 92 Z"/>`,
-  '#e4f5fc',
-  `<rect x="60" y="-6" width="9" height="44" rx="4.5" transform="rotate(16 64 16)" fill="#e8453a"/>
-<path d="M20 16 H80 L72 92 Q50 98 28 92 Z" fill="#e4f5fc"/>
-<rect x="60" y="14" width="9" height="34" rx="4.5" transform="rotate(16 64 16)" fill="#f2a79f"/>
-<path d="M23.4 48 H76.6 L72 92 Q50 98 28 92 Z" fill="#8fd3f4"/>
-<ellipse cx="50" cy="48" rx="26.6" ry="3.6" fill="#bfe8fb"/>
-${line('M29 25 L33 72', 3.5, '#fff')}
-<g class="m1"><circle cx="38" cy="56" r="2.4" fill="#fff" opacity=".85"/><circle cx="63" cy="57.5" r="1.9" fill="#fff" opacity=".85"/><circle cx="52" cy="54.5" r="1.5" fill="#fff" opacity=".85"/></g>
-${eye(40, 66)}${eye(60, 66)}${cheek(32, 76, 4.8)}${cheek(68, 76, 4.8)}
-${smile(50, 76)}${open(50, 79.5)}`);
+// A kettle: the handle arches over the lid, the spout points up to the right.
+const kettle = cut('kettle',
+  [[8, 68], [9.5, 56], [14, 47.5, 1], [16.5, 32], [26, 18], [41, 11.5], [56, 17], [65.5, 31], [67.5, 46.5, 1], [72.5, 52, 1],
+   [85.5, 34.5, 1], [94, 43, 1], [88.5, 56.5], [79, 69, 1], [76.5, 79], [71, 88.5], [60, 93.5], [41, 95], [22, 93.5], [12, 87], [8.5, 78]],
+  '#ea5b4c',
+  // the handle, the gap under it, the knob of the lid, then the body over them
+  shape([[0, -5, 1], [69.5, -5, 1], [69.5, 50, 1], [0, 50, 1]], DARK) +
+  shape([[24.5, 52], [26.5, 34.5], [32.5, 25.5], [41, 22], [49.5, 25], [55.5, 33.5], [57.5, 52]], WOOD) +
+  shape([[36, 42], [36.8, 37.2], [41, 34.8], [45.2, 37.2], [46, 42], [41, 46]], DARK) +
+  shape([[0, 56, 1], [8, 54], [14, 47.5], [27, 43.3], [41, 42], [55, 43.2], [67.5, 46.5], [73, 52], [78, 56, 1], [78, 75, 1], [0, 75, 1]], '#ea5b4c') +
+  // the spout, a shade darker
+  shape([[70, 47, 1], [75.5, 58], [77.5, 68], [76, 80, 1], [100, 84, 1], [100, 20, 1]], '#cf4539') +
+  cheeks(41, 75.5, 21, '#f8a79b') + eyes(41, 66.5, 12.5) + mouth(41, 75, 4.6),
+  // steam from the spout while it whistles
+  `<g class="m1">${shape([[89, 26], [91.5, 22], [96, 22.5], [98, 26.5], [95.5, 30.5], [90.5, 30]], '#fff')}${
+    shape([[92.5, 13], [96.5, 8], [103, 8.5], [106, 14], [103, 19.5], [96.5, 19.5]], '#fff')}${
+    shape([[87, 2.5], [90, -1], [94.5, 0], [96, 4], [93, 7.5], [88.5, 6.5]], '#fff')}</g>`);
+
+// A glass of water with a straw.
+const glass = cut('glass',
+  [[19.5, 23.5, 1], [34, 22], [48, 23], [57, 22, 1], [60.5, 6.5, 1], [67.5, 5], [74, 8, 1], [71.5, 22.5, 1], [80.5, 22, 1], [79, 46],
+   [76, 71], [73, 89], [68, 94], [50, 95.5], [32, 94.5], [27, 89.5], [24.5, 71], [21.5, 46]],
+  '#e4f3f8',
+  shape([[50, -5, 1], [80, -5, 1], [71.5, 22.6, 1], [57, 22.1, 1]], '#ec5d50') +
+  // the straw seen through the glass, down to the water
+  shape([[57, 22, 1], [71.5, 22.5, 1], [65, 52, 1], [50.5, 52, 1]], '#f4aaa1') +
+  shape([[10, 48.5, 1], [30, 49.5], [50, 48.5], [70, 49.8], [90, 48.5, 1], [90, 105, 1], [10, 105, 1]], '#93d2ef') +
+  cheeks(50, 76, 19.5, '#f4b9cd') + eyes(50, 67, 12.5) + mouth(50, 75.5, 4.6));
 
 // ---------- mats ----------
-const plateIcon = (c) => icon(`<circle cx="52" cy="50" r="27"/><circle cx="52" cy="50" r="17" fill="none" stroke="${c}" stroke-width="3.5"/>
-<path d="M11 20 V40 M17 20 V40 M23 20 V40 M11 40 Q17 50 23 40 M17 46 V82" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none"/>
-<path d="M90 82 V20 Q82 30 83 54 H90" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`);
-const eggIcon = icon(`<path d="M30 28 C44 14 66 20 76 32 C90 40 90 62 78 72 C70 88 46 90 34 78 C16 74 10 52 20 42 C20 34 24 30 30 28 Z"/>
-<circle cx="52" cy="52" r="15" fill="#ff9d3f"/><circle cx="47" cy="47" r="4" fill="#ffd9a8"/>`);
-const dropIcon = icon(`<path d="M46 10 C62 34 72 48 72 60 A26 26 0 1 1 20 60 C20 48 30 34 46 10 Z"/>
-<circle cx="82" cy="34" r="8"/><circle cx="86" cy="60" r="5"/>`);
-const flameIcon = (c) => icon(`<path d="M50 8 C58 28 78 40 76 62 C75 80 63 92 50 92 C37 92 25 80 24 62 C23 50 30 42 37 33 C39 44 43 48 48 46 C44 34 46 20 50 8 Z"/>
-<path d="M50 50 C56 60 62 64 61 74 C60 82 55 86 50 86 C45 86 40 82 39 74 C38 66 45 60 50 50 Z" fill="${c}"/>`);
+// A fork and a knife, the same height.
+const plateIcon = icon(`<path d="M21 17.5 Q21 14 24.5 14 Q28 14 28 17.5 V34 Q28 37 30.25 37 Q32.5 37 32.5 34 V17.5 Q32.5 14 36 14 Q39.5 14 39.5 17.5 V34 Q39.5 37 41.75 37 Q44 37 44 34 V17.5 Q44 14 47.5 14 Q51 14 51 17.5 V40 Q51 51 42 54 V82 Q42 87 36 87 Q30 87 30 82 V54 Q21 51 21 40 Z"/>
+<path d="M80 20 Q80 14 75 14 Q60.5 21 60.5 44 Q60.5 52 68 55 V82 Q68 87 74 87 Q80 87 80 82 Z"/>`);
+// A fried egg.
+const eggIcon = icon(`${shape([[13, 52], [17, 37], [28, 25], [42, 22], [54, 17], [68, 20], [80, 30], [87, 45], [84, 60], [74, 72], [60, 84], [44, 81], [29, 84], [17, 70]], '#fff')}
+<circle cx="52" cy="50" r="15" fill="#ff9d3f"/>`);
+// Three soap bubbles.
+const dropIcon = (c) => icon(`<circle cx="41" cy="61" r="25"/><circle cx="71" cy="32" r="14"/><circle cx="26" cy="21" r="8.5"/>
+<path d="M26.5 57 Q28 46 38 42.5" stroke="${c}" stroke-width="5.5" stroke-linecap="round" fill="none"/>`);
+const flameIcon = (c) => icon(`<path d="M50 12.2 C58 30.2 78 41 76 60.8 C75 77 63 87.8 50 87.8 C37 87.8 25 77 24 60.8 C23 50 30 42.8 37 34.7 C39 44.6 43 48.2 48 46.4 C44 35.6 46 23 50 12.2 Z"/>
+<path d="M50 50 C56 59 62 62.6 61 71.6 C60 77.5 55 80.5 50 80.5 C45 80.5 40 77.5 39 71.6 C38 64.4 45 59 50 50 Z" fill="${c}"/>`);
 
 export default {
   id: 'cacharros',
@@ -100,9 +125,9 @@ export default {
   ],
 
   mats: [
-    { id: 'plate', color: '#58c7c2', deep: '#2f9d98', icon: plateIcon('#58c7c2') },
+    { id: 'plate', color: '#58c7c2', deep: '#2f9d98', icon: plateIcon },
     { id: 'egg', color: '#ffd04a', deep: '#e0a62a', icon: eggIcon },
-    { id: 'drop', color: '#8ecbff', deep: '#5c9fdb', echo: 0.45, rev: 0.45, icon: dropIcon },
+    { id: 'drop', color: '#8ecbff', deep: '#5c9fdb', echo: 0.45, rev: 0.45, icon: dropIcon('#8ecbff') },
     { id: 'flame', color: '#ff8a4c', deep: '#d9602a', icon: flameIcon('#ff8a4c') },
   ],
 

@@ -21,7 +21,6 @@ export const sleepy = (x, y, r = 4.4, c = INK) =>
 export function wrap(id, sil, color, paint) {
   return `<svg viewBox="-12 -12 124 124" aria-hidden="true">
 <defs><g id="sil-${id}">${sil}</g></defs>
-<ellipse cx="50" cy="103" rx="38" ry="6.5" fill="#000" opacity=".2"/>
 <use href="#sil-${id}" transform="translate(0 6)" fill="${WOOD_D}" stroke="${WOOD_D}" stroke-width="9" stroke-linejoin="round"/>
 <use href="#sil-${id}" fill="${WOOD}" stroke="${WOOD}" stroke-width="9" stroke-linejoin="round"/>
 <use href="#sil-${id}" fill="${color}"/>
@@ -34,14 +33,17 @@ ${paint}</svg>`;
 // and thin out.
 
 const P = (n) => +n.toFixed(1);
-// A smooth curve through the points (Catmull-Rom), as an SVG path.
+// A smooth curve through the points (Catmull-Rom), as an SVG path. A point written
+// [x, y, 1] is a corner: the line turns sharply there (where an ear starts, an ear tip).
 function spline(pts, closed) {
   const n = pts.length;
   const g = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
   let d = `M${P(pts[0][0])} ${P(pts[0][1])}`;
   for (let i = 0; i < (closed ? n : n - 1); i++) {
     const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
-    d += `C${P(p1[0] + (p2[0] - p0[0]) / 6)} ${P(p1[1] + (p2[1] - p0[1]) / 6)} ${P(p2[0] - (p3[0] - p1[0]) / 6)} ${P(p2[1] - (p3[1] - p1[1]) / 6)} ${P(p2[0])} ${P(p2[1])}`;
+    const a = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const b = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${P(a[0])} ${P(a[1])} ${P(b[0])} ${P(b[1])} ${P(p2[0])} ${P(p2[1])}`;
   }
   return d + (closed ? 'Z' : '');
 }
@@ -82,15 +84,72 @@ export function brush(pts, w, c = INK, cls = '', opacity = 1) {
 }
 
 // A hand-cut figure. pts: the outline. color: the base coat. paint: what is painted on it
-// (kept inside the outline). over: anything allowed to stick out past the edge.
-export function cut(id, pts, color, paint, over = '') {
+// (kept inside the outline). over: anything allowed to stick out past the edge. more: path
+// data for further bits of the same piece of wood (they must touch the outline and run the
+// same way round, clockwise).
+export function cut(id, pts, color, paint, over = '', more = '') {
   return `<svg viewBox="-12 -12 124 124" aria-hidden="true">
-<defs><path id="sil-${id}" d="${blob(pts)}"/><clipPath id="clip-${id}"><use href="#sil-${id}"/></clipPath></defs>
-<ellipse cx="50" cy="103" rx="38" ry="6.5" fill="#000" opacity=".2"/>
+<defs><path id="sil-${id}" d="${blob(pts)}${more}"/><clipPath id="clip-${id}"><use href="#sil-${id}"/></clipPath></defs>
 <use href="#sil-${id}" transform="translate(0 6)" fill="${WOOD_D}" stroke="${WOOD_D}" stroke-width="9" stroke-linejoin="round"/>
 <use href="#sil-${id}" fill="${WOOD}" stroke="${WOOD}" stroke-width="9" stroke-linejoin="round"/>
 <use href="#sil-${id}" fill="${color}"/>
 <g clip-path="url(#clip-${id})">${paint}</g>${over}</svg>`;
+}
+
+// ---------- faces ----------
+// The house face, as settled on the band's tokens. Face details are mirrored about the
+// middle of the face (the outline need not be).
+
+// Two plain dot eyes. cx: the middle of the face. gap: from the middle to each eye.
+export const eyes = (cx, y, gap, r = 3.6, c = INK) =>
+  dab(cx - gap, y, r, r * 1.22, -6, c) + dab(cx + gap, y, r, r * 1.22, 6, c);
+// Eyes that are shut while quiet (a small downward curve) and open on a note.
+export const sleepyEyes = (cx, y, gap, r = 3.6, c = INK) =>
+  [-1, 1].map((k) => { // five points, so the lid is a round curve and not a "v"
+    const x = cx + k * gap;
+    return brush([[x - r * 1.2, y - r * 0.25], [x - r * 0.75, y + r * 0.45], [x, y + r * 0.75], [x + r * 0.75, y + r * 0.45], [x + r * 1.2, y - r * 0.25]], r * 0.62, c, 'm0');
+  }).join('') +
+  `<g class="m1">${eyes(cx, y, gap, r, c)}</g>`;
+// Eyes squeezed shut, "> <", for while a figure sings (its mouth open): pieces with class
+// b0 hide then and pieces with class b1 show, like m0 and m1.
+// centres: [[x, y], [x, y]], left eye first. r: about the eye's size.
+export const squeeze = (centres, r = 3.6, c = INK) =>
+  `<g class="b1">${centres.map(([x, y], i) => {
+    const k = i ? -1 : 1, w = r * 0.95, h = r * 0.9;
+    return `<path d="M${P(x - k * w)} ${P(y - h)} L${P(x + k * w * 0.8)} ${P(y)} L${P(x - k * w)} ${P(y + h)}" fill="none" stroke="${c}" stroke-width="${P(r * 0.62)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join('')}</g>`;
+// Dot eyes that squeeze shut while the figure sings: eyes() plus the squeezed pair.
+export const blinkEyes = (cx, y, gap, r = 3.6, c = INK) =>
+  `<g class="b0">${eyes(cx, y, gap, r, c)}</g>${squeeze([[cx - gap, y], [cx + gap, y]], r, c)}`;
+
+// The "w" mouth: a short line down from the nose, then two small curves. (cx, y) is where
+// the curves meet. k: size. It stays while the token sings.
+export const mouthW = (cx, y, k = 1, c = INK) =>
+  brush([[cx, y - 5.5 * k], [cx, y - 0.6 * k]], 2.2 * k, c) +
+  brush([[cx - 8.5 * k, y - 1.5 * k], [cx - 4.5 * k, y + 3 * k], [cx, y]], 2.8 * k, c) +
+  brush([[cx, y], [cx + 4.5 * k, y + 3 * k], [cx + 8.5 * k, y - 1.5 * k]], 2.8 * k, c);
+// What opens under a mouthW while the token sings: a small mouth hanging from the line, in
+// warm red with the tongue on the bottom. Draw it BEFORE mouthW so the line covers its top.
+// For any other mouth line: yc is where its two curves meet, yb the bottom of the curves.
+export const MOUTH = '#96403f';
+export const mouthUnder = (cx, yc, yb, k = 1) =>
+  `<g class="m1">${shape([[cx - 5 * k, yb - 1.2 * k], [cx - 2.5 * k, yb - 0.6 * k], [cx, yc + 0.8 * k], [cx + 2.5 * k, yb - 0.6 * k], [cx + 5 * k, yb - 1.2 * k],
+    [cx + 4.3 * k, yb + 3.2 * k], [cx, yb + 5.6 * k], [cx - 4.3 * k, yb + 3.2 * k]], MOUTH)}${
+    shape([[cx - 2.6 * k, yb + 3.5 * k], [cx, yb + 2.5 * k], [cx + 2.6 * k, yb + 3.5 * k], [cx + 1.8 * k, yb + 5 * k], [cx, yb + 5.4 * k], [cx - 1.8 * k, yb + 5 * k]], TONGUE)}</g>`;
+// Both together, for a token drawn in code: the open mouth under the line.
+export const mouthSings = (cx, y, k = 1, c = INK) => mouthUnder(cx, y, y + 3.1 * k, k) + mouthW(cx, y, k, c);
+
+// A figure from stored art (js/themes/<theme>.art.js, written by tools/art/import.py from the
+// Illustrator sheet). t: { color, clip, sil, paint, sing }. sing: the pieces that appear while
+// it sounds a note; left out, the sheet's own are used.
+export function token(id, t, sing = t.sing) {
+  const paint = t.paint + sing;
+  return `<svg viewBox="-12 -12 124 124" aria-hidden="true">
+<defs><g id="sil-${id}">${t.sil}</g>${t.clip ? `<clipPath id="clip-${id}">${t.sil}</clipPath>` : ''}</defs>
+<use href="#sil-${id}" transform="translate(0 6)" fill="${WOOD_D}" stroke="${WOOD_D}" stroke-width="9" stroke-linejoin="round"/>
+<use href="#sil-${id}" fill="${WOOD}" stroke="${WOOD}" stroke-width="9" stroke-linejoin="round"/>
+<use href="#sil-${id}" fill="${t.color}"/>
+${t.clip ? `<g clip-path="url(#clip-${id})">${paint}</g>` : paint}</svg>`;
 }
 
 // A mat's picture, drawn in white over the mat's colour.

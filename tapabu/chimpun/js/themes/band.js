@@ -2,71 +2,62 @@
 // beats with a little swing. Mats: sun (plain), flower (bouncy), cloud (high, slow, with
 // echo), leaf (fast).
 
-import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=14';
+import { WOOD, TONGUE, MOUTH, icon, token, shape, dab, mouthUnder, squeeze } from '../art.js?v=16';
+import art from './band.art.js?v=16';
 
 // ---------- figures ----------
-const bear = wrap('bear',
-  `<circle cx="26" cy="27" r="15"/><circle cx="74" cy="27" r="15"/><ellipse cx="50" cy="55" rx="38" ry="35"/>`,
-  '#c2813f',
-  `<circle cx="26" cy="27" r="8" fill="#eab57e"/><circle cx="74" cy="27" r="8" fill="#eab57e"/>
-<ellipse cx="50" cy="55" rx="38" ry="35" fill="#c2813f"/>
-<ellipse cx="50" cy="67" rx="17" ry="13.5" fill="#f5dab0"/>
-<ellipse cx="50" cy="60" rx="6.5" ry="4.6" fill="${INK}"/>
-${line('M43 68.5 Q50 75 57 68.5', 2.6, INK, 'm0')}
-<g class="m1"><ellipse cx="50" cy="71" rx="5.6" ry="6.2" fill="${INK}"/><ellipse cx="50" cy="74" rx="3.3" ry="2.4" fill="${TONGUE}"/></g>
-${eye(35, 49)}${eye(65, 49)}${cheek(25, 62)}${cheek(75, 62)}`);
+// The tokens are stored art, drawn by hand on the Illustrator sheet (art/chimpun-art.svg) and
+// read back with tools/art/import.py. The pieces that appear while a token sings are drawn
+// here for now (the sheet's singing row was not touched yet); once that row is edited on the
+// sheet too, import it and drop these.
 
-const bunny = wrap('bunny',
-  `<ellipse cx="35" cy="24" rx="10" ry="25" transform="rotate(-9 35 24)"/><ellipse cx="65" cy="24" rx="10" ry="25" transform="rotate(9 65 24)"/><ellipse cx="50" cy="64" rx="34" ry="31"/>`,
-  '#fff6ea',
-  `<ellipse cx="35" cy="24" rx="5" ry="17" transform="rotate(-9 35 24)" fill="#ffb9c8"/><ellipse cx="65" cy="24" rx="5" ry="17" transform="rotate(9 65 24)" fill="#ffb9c8"/>
-<ellipse cx="50" cy="64" rx="34" ry="31" fill="#fff6ea"/>
-<path d="M46.5 67 h7 l-3.5 4.2 z" fill="${TONGUE}" stroke="${TONGUE}" stroke-width="1.5" stroke-linejoin="round"/>
-${line('M50 72 q-4 5.5 -9 2.5 M50 72 q4 5.5 9 2.5', 2.4, INK, 'm0')}
-<g class="m1"><ellipse cx="50" cy="78" rx="5.4" ry="6" fill="${INK}"/><rect x="47" y="72.5" width="6" height="4.6" rx="1" fill="#fff"/></g>
-${eye(37, 59)}${eye(63, 59)}${cheek(27, 71)}${cheek(73, 71)}`);
+// The eyes on the sheet are the two turned ovals. They get class b0 and the squeezed pair
+// ("> <") is added after them, to show while the token sings. The frog keeps its big eyes open.
+const EYE = /<ellipse [^>]*transform="matrix\([^>]*\/>/g;
+function blinking(t) {
+  const found = t.paint.match(EYE) || [];
+  if (found.length !== 2) return t;
+  const at = found.map((e) => [+e.match(/ cx="([\d.]+)"/)[1], +e.match(/ cy="([\d.]+)"/)[1]]).sort((p, q) => p[0] - q[0]);
+  let n = 0;
+  const paint = t.paint.replace(EYE, (e) => e.replace('<ellipse ', '<ellipse class="b0" ') + (++n === 2 ? squeeze(at, 3.9) : ''));
+  return { ...t, paint };
+}
 
-const frog = wrap('frog',
-  `<circle cx="29" cy="33" r="16"/><circle cx="71" cy="33" r="16"/><ellipse cx="50" cy="62" rx="39" ry="30"/>`,
-  '#78c950',
-  `<ellipse cx="50" cy="74" rx="27" ry="16" fill="#bfe993"/>
-<circle cx="29" cy="32" r="10.5" fill="#fff"/><circle cx="71" cy="32" r="10.5" fill="#fff"/>
-${eye(29, 33, 5.4)}${eye(71, 33, 5.4)}
-<circle cx="46" cy="52" r="1.3" fill="#3f7d27"/><circle cx="54" cy="52" r="1.3" fill="#3f7d27"/>
-${line('M27 63 Q50 83 73 63', 3, '#2c3a1c', 'm0')}
-<g class="m1"><path d="M27 63 Q50 93 73 63 Z" fill="#2c3a1c" stroke="#2c3a1c" stroke-width="3" stroke-linejoin="round"/><ellipse cx="50" cy="76" rx="9" ry="4.6" fill="${TONGUE}"/></g>
-${cheek(21, 60, 4.6)}${cheek(79, 60, 4.6)}`);
+// under: the token's quiet mouth line stays while it sings and the new pieces go beneath it.
+function fig(id, pieces, under = false) {
+  const t = id === 'frog' ? art[id] : blinking(art[id]);
+  if (pieces === undefined) return { id, svg: token(id, t) };
+  const m1 = pieces.startsWith('<g class="m1">') ? pieces : `<g class="m1">${pieces}</g>`;
+  if (!under) return { id, svg: token(id, t, m1) };
+  const i = t.paint.search(/<\w+ class="m0"/);
+  const paint = t.paint.slice(0, i) + m1 + t.paint.slice(i).replaceAll(' class="m0"', '');
+  return { id, svg: token(id, { ...t, paint }, '') };
+}
 
-const cat = wrap('cat',
-  `<path d="M15 46 L21 8 L48 28 Z"/><path d="M85 46 L79 8 L52 28 Z"/><ellipse cx="50" cy="58" rx="37" ry="32"/>`,
-  '#f6a23c',
-  `<path d="M23 35 L25.5 18 L38 27.5 Z" fill="#ffd0b5"/><path d="M77 35 L74.5 18 L62 27.5 Z" fill="#ffd0b5"/>
-<ellipse cx="50" cy="58" rx="37" ry="32" fill="#f6a23c"/>
-${line('M50 28 v10 M41 30 l2 8 M59 30 l-2 8', 3.2, '#d97f1f')}
-<ellipse cx="50" cy="69" rx="15.5" ry="10.5" fill="#fff3e0"/>
-<path d="M46.5 62.5 h7 l-3.5 4 z" fill="${TONGUE}" stroke="${TONGUE}" stroke-width="1.5" stroke-linejoin="round"/>
-${line('M50 67 q-4 6 -9 3 M50 67 q4 6 9 3', 2.4, INK, 'm0')}
-<g class="m1"><ellipse cx="50" cy="72.5" rx="5.2" ry="5.8" fill="${INK}"/><ellipse cx="50" cy="75.3" rx="3" ry="2.2" fill="${TONGUE}"/></g>
-${line('M30 66 L15 62 M30 70.5 L15 73 M70 66 L85 62 M70 70.5 L85 73', 1.6, '#8a5412')}
-${eye(36, 52)}${eye(64, 52)}`);
+// Bear, bunny, cat: the "w" stays and a small mouth opens under its middle, hanging from
+// the line (mouthUnder: the middle, where the two curves meet, the bottom of the curves).
+const hang = (cx, yc, yb) => mouthUnder(cx, yc, yb);
 
-const bird = wrap('bird',
-  `<ellipse cx="43" cy="17" rx="5.5" ry="11" transform="rotate(-22 43 17)"/><ellipse cx="57" cy="17" rx="5.5" ry="11" transform="rotate(22 57 17)"/><ellipse cx="50" cy="14" rx="5.5" ry="12"/><circle cx="50" cy="57" r="36"/>`,
-  '#4aa9ee',
-  `<ellipse cx="50" cy="73" rx="22" ry="17" fill="#d3ecff"/>
-<ellipse cx="17" cy="62" rx="6.5" ry="14" transform="rotate(14 17 62)" fill="#2f88cf"/><ellipse cx="83" cy="62" rx="6.5" ry="14" transform="rotate(-14 83 62)" fill="#2f88cf"/>
-<path class="m0" d="M41 57 L59 57 L50 69 Z" fill="#ffb02e" stroke="#ffb02e" stroke-width="3" stroke-linejoin="round"/>
-<g class="m1"><ellipse cx="50" cy="63.5" rx="6.5" ry="5" fill="#7a2d1a"/><path d="M40 55 L60 55 L50 61 Z" fill="#ffb02e" stroke="#ffb02e" stroke-width="3" stroke-linejoin="round"/><path d="M43 68 L57 68 L50 75 Z" fill="#f08a1c" stroke="#f08a1c" stroke-width="3" stroke-linejoin="round"/></g>
-${eye(36, 47)}${eye(64, 47)}${cheek(27, 60)}${cheek(73, 60)}`);
+// Bird: the beak seen from the front, open. An orange rim, the mouth inside it.
+const beak =
+  shape([[39.5, 54, 1], [50, 49.8], [60.5, 54, 1], [54.5, 64], [50, 68.5], [45.5, 64]], '#f7a83a') +
+  shape([[45, 62.5], [50, 65.5], [55, 62.5], [54, 64.8], [50, 68.5], [46, 64.8]], '#e88f22') +
+  shape([[43.5, 55.3], [50, 53.4], [56.5, 55.3], [53.2, 61.5], [50, 64.2], [46.8, 61.5]], MOUTH) +
+  dab(50, 61.6, 2.2, 1.6, 0, TONGUE);
 
-const elephant = wrap('elephant',
-  `<ellipse cx="17" cy="45" rx="17" ry="24"/><ellipse cx="83" cy="45" rx="17" ry="24"/><ellipse cx="50" cy="46" rx="29" ry="31"/><rect x="41" y="50" width="18" height="44" rx="9"/>`,
-  '#aaa6df',
-  `<ellipse cx="16" cy="45" rx="10" ry="16" fill="#f8b8ce"/><ellipse cx="84" cy="45" rx="10" ry="16" fill="#f8b8ce"/>
-<ellipse cx="50" cy="46" rx="29" ry="31" fill="#aaa6df"/><rect x="41" y="50" width="18" height="44" rx="9" fill="#aaa6df"/>
-${line('M45 68 h10 M45 76 h10 M45 84 h10', 1.9, '#8782c6')}
-<ellipse class="m1" cx="50" cy="93" rx="12.5" ry="5.5" fill="#8782c6"/>
-${eye(37, 41)}${eye(63, 41)}${cheek(30, 54)}${cheek(70, 54)}`);
+// Elephant: a trunk has no mouth. While it sounds, the end of the trunk shows bare pale wood, like
+// the token's rim, under a round "w": two soft curves that meet in a point in the middle.
+const trunk = shape([[37.5, 90], [40.5, 93.4], [45, 95.4], [48.4, 94.4], [51, 92.8], [53.6, 94.4], [57, 95.4], [61.5, 93.4],
+  [64.5, 90], [65, 101], [51, 106], [37, 101]], WOOD);
+
+const FIGURES = [
+  fig('bear', hang(50, 71.5, 74.6), true),
+  fig('bunny', hang(50, 76.8, 80), true),
+  fig('frog'),
+  fig('cat', hang(50, 70.8, 74), true),
+  fig('bird', beak),
+  fig('elephant', trunk),
+];
 
 // ---------- mats ----------
 const rays = Array.from({ length: 8 }, (_, k) => {
@@ -82,14 +73,7 @@ const petals = Array.from({ length: 5 }, (_, k) => {
 export default {
   id: 'band',
 
-  figures: [
-    { id: 'bear', svg: bear },
-    { id: 'bunny', svg: bunny },
-    { id: 'frog', svg: frog },
-    { id: 'cat', svg: cat },
-    { id: 'bird', svg: bird },
-    { id: 'elephant', svg: elephant },
-  ],
+  figures: FIGURES,
 
   mats: [
     { id: 'sun', color: '#ffd35a', deep: '#e0a92a',

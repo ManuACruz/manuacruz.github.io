@@ -85,6 +85,10 @@ html, body {
 .fig .m1 { opacity: 0; }
 .fig.sing .m1 { opacity: 1; }
 .fig.sing .m0 { opacity: 0; }
+/* while it sings a figure squeezes its eyes shut, "> <": b1 pieces replace b0 pieces (the open eyes) */
+.fig .b1 { opacity: 0; }
+.fig.sing .b1 { opacity: 1; }
+.fig.sing .b0 { opacity: 0; }
 
 /* Start veil: one tap from a grown-up turns the sound on */
 #start {

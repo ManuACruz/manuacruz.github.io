@@ -6,7 +6,7 @@
 // Figures can be dragged; a short tap also makes one hop to the next place (a mat, then the
 // next mat, and after all four back to the shelf), so small hands that cannot drag yet can play.
 
-import { loadStems, createPlayer } from './player.js?v=14';
+import { loadStems, createPlayer } from './player.js?v=16';
 
 const MIN_SONG_MS = 1500; // a song shorter than this ends without applause
 
@@ -82,6 +82,8 @@ export function boot(theme) {
       zone: -1, rel: null, held: null, visited: 0,
       gx: 0, gy: 0, sx: 0, sy: 0, moved: 0, downAt: 0,
       kick: 0, lift: 0, hopT: 0, hopH: 0, hopDur: 0.4, singUntil: 0, singing: false, lastNote: 0,
+      // in the hand: a springy size and a lean that trails the finger (see frame)
+      pop: 0, popV: 0, tilt: 0, tiltV: 0, vx: 0,
     };
   });
   const byId = Object.fromEntries(pieces.map((p) => [p.id, p]));
@@ -294,6 +296,7 @@ export function boot(theme) {
     p.gx = p.x - x; p.gy = p.y - y; p.sx = x; p.sy = y; p.moved = 0; p.downAt = performance.now();
     p.el.style.zIndex = ++zTop;
     p.kick = 1;
+    p.popV += 2.2;                       // picked up: it swells with a little overshoot
     if (engine.warm) engine.warm(p.id); // its files, ready by the time it lands
     if (!(songActive && p.zone >= 0)) { engine.hello(p.id); sing(p, 280); }
   }
@@ -312,6 +315,7 @@ export function boot(theme) {
     if (!p) return;
     heldBy.delete(e.pointerId);
     p.held = null;
+    p.popV -= 1.6;                       // put down: a small squash, then it settles
     if (engine) engine.resume();
     const tap = e.type === 'pointerup' && p.moved < size * 0.18 && performance.now() - p.downAt < 350;
     if (tap) tapHop(p); else drop(p);
@@ -443,8 +447,19 @@ export function boot(theme) {
     const follow = 1 - Math.pow(0.00002, dt);
     for (const p of pieces) {
       const k = p.held != null ? 1 : follow;
+      const wasX = p.dx;
       p.dx += (p.x - p.dx) * k;
       p.dy += (p.y - p.dy) * k;
+      // In the hand a figure should feel like a thing with weight. Its size is on a spring
+      // (grows when held, overshoots, squashes when let go), and it leans the way it is
+      // being pulled, as if hanging from the finger, then swings back and settles.
+      const held = p.held != null;
+      p.vx += ((p.dx - wasX) / dt - p.vx) * Math.min(1, dt * 16);
+      const lean = held ? clamp((p.vx / size) * 1.7, -15, 15) : 0;
+      p.tiltV += ((lean - p.tilt) * 170 - p.tiltV * 10) * dt;
+      p.tilt += p.tiltV * dt;
+      p.popV += (((held ? 0.15 : 0) - p.pop) * 300 - p.popV * 15) * dt;
+      p.pop += p.popV * dt;
       p.kick *= Math.pow(0.004, dt);
       p.lift += ((p.held != null ? 1 : 0) - p.lift) * Math.min(1, dt * 14);
       let hopY = 0;
@@ -454,10 +469,13 @@ export function boot(theme) {
       }
       if (p.singing && ts > p.singUntil) { p.singing = false; p.el.classList.remove('sing'); }
       const playing = songActive && p.zone >= 0;
-      const sway = playing ? Math.sin(beat + p.i * 1.3) * 5 : 0;
-      const sc = 1 + 0.12 * p.lift + 0.15 * p.kick;
+      // held still, it keeps a small dance of its own: a slow rock and a breath
+      const idle = p.lift * Math.sin(ts / 1000 * 7 + p.i);
+      const sway = (playing ? Math.sin(beat + p.i * 1.3) * 5 : 0) + p.tilt + idle * 2.2;
+      const sc = 1 + p.pop + 0.15 * p.kick + p.lift * 0.012 * Math.sin(ts / 1000 * 5.2);
+      const squash = clamp(p.popV * 0.05, -0.07, 0.07); // wider and shorter on the way down, taller on the way up
       p.el.style.transform =
-        `translate3d(${(p.dx - size / 2).toFixed(1)}px,${(p.dy - size / 2 - hopY - p.lift * size * 0.07).toFixed(1)}px,0) rotate(${sway.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+        `translate3d(${(p.dx - size / 2).toFixed(1)}px,${(p.dy - size / 2 - hopY - p.lift * size * 0.07).toFixed(1)}px,0) rotate(${sway.toFixed(2)}deg) scale(${(sc * (1 - squash)).toFixed(3)},${(sc * (1 + squash)).toFixed(3)})`;
     }
     for (let i = 0; i < 4; i++) {
       const z = zones[i];

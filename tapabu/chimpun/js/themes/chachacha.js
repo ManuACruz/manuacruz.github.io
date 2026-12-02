@@ -1,103 +1,267 @@
 // Theme: salsa (Chachachá). Six tropical animals on a turquoise table play two songs made up
 // for this game, in turn, with recorded instruments. The parrot's trumpet plays the tune note
-// for note, in its middle register; the toucan's piano plays each song's own riff. One bar
+// for note, in its middle register; the sloth's piano plays each song's own riff (the
+// sloth and the jaguar cub keep the ids `toucan` and `pelican`: the recorded music is keyed to them). One bar
 // holds a whole 2-3 clave (a step is an eighth note), so every pattern stays lined up with it;
 // the chord changes twice a bar. Mats: palm (as written), pineapple (cha-cha-chá), shell
 // (bolero, soft, with echo), chili (mambo, with the piano montuno and the bass tumbao).
 
-import { INK, TONGUE, eye, cheek, line, wrap, icon } from '../art.js?v=14';
+import { INK, TONGUE, MOUTH, cut, shape, blob, brush, dab, eyes, mouthSings, mouthUnder, icon } from '../art.js?v=16';
 
 // ---------- figures ----------
-const tri = (d, c, cls = '') => `<path ${cls ? `class="${cls}" ` : ''}d="${d}" fill="${c}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
-const dots = (pts, r, c) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join('');
+// Hand-cut tokens (tools/art/STYLE.md). Outlines are rough and lopsided; faces are mirrored
+// about their own middle.
+const flip = (pts) => pts.map(([x, y, c]) => [100 - x, y, c]);
+// Points drawn about (0, 0), made k times bigger, turned rot degrees and set down at (cx, cy).
+const place = (pts, cx, cy, k = 1, rot = 0) => {
+  const a = (rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return pts.map(([x, y, corner]) => [cx + k * (x * c - y * s), cy + k * (x * s + y * c), corner]);
+};
+// The same points turned rot degrees about (cx, cy).
+const turn = (pts, cx, cy, rot) => place(pts.map(([x, y, c]) => [x - cx, y - cy, c]), cx, cy, 1, rot);
+// A patch of paint and its mirror image.
+const both = (pts, c) => shape(pts, c) + shape(flip(pts), c);
+// A brush stroke and its mirror image.
+const strokes = (pts, w, c) => brush(pts, w, c) + brush(flip(pts), w, c);
+// A plain smile, for a face with no muzzle. (cx, y): its lowest point. w: half its width.
+// k: how heavy the line and how big the mouth. While the token sings a small mouth opens
+// under the line. The stroke is laid once each way, so both ends come out alike.
+const smile = (cx, y, w = 9, c = INK, k = 1) => {
+  const pts = [[cx - w, y - w * 0.4], [cx - w * 0.5, y - w * 0.1], [cx, y], [cx + w * 0.5, y - w * 0.1], [cx + w, y - w * 0.4]];
+  return mouthUnder(cx, y - 0.6 * k, y + 0.3 * k, k) + brush(pts, 2.8 * k, c) + brush([...pts].reverse(), 2.8 * k, c);
+};
+// The singing mouth on its own: a small round "o", red inside, the tongue at the bottom
+// (class m1). (cx, y): its middle. r: about its radius.
+const oh = (cx, y, r = 4.4) =>
+  `<g class="m1">${shape([[cx - r * 0.96, y - r * 0.08], [cx - r * 0.64, y - r * 0.86], [cx, y - r * 1.04], [cx + r * 0.64, y - r * 0.86],
+    [cx + r * 0.96, y - r * 0.08], [cx + r * 0.72, y + r * 0.82], [cx, y + r * 1.08], [cx - r * 0.72, y + r * 0.82]], MOUTH)}${
+    shape([[cx - r * 0.56, y + r * 0.62], [cx, y + r * 0.36], [cx + r * 0.56, y + r * 0.62], [cx + r * 0.4, y + r * 0.92], [cx, y + r * 1.0], [cx - r * 0.4, y + r * 0.92]], TONGUE)}</g>`;
+// A smile while quiet (class m0) that becomes a round "o" while singing. (cx, y): the
+// smile's lowest point. w: half its width. r: the size of the "o".
+const smileOh = (cx, y, w = 9, r = 4.4, c = INK) => {
+  const pts = [[cx - w, y - w * 0.4], [cx - w * 0.5, y - w * 0.1], [cx, y], [cx + w * 0.5, y - w * 0.1], [cx + w, y - w * 0.4]];
+  return brush(pts, 2.8, c, 'm0') + brush([...pts].reverse(), 2.8, c, 'm0') + oh(cx, y - w * 0.15, r);
+};
 
-const FACE = '#f1d2a4';
-const monkey = wrap('monkey',
-  `<circle cx="13" cy="48" r="13"/><circle cx="87" cy="48" r="13"/><ellipse cx="50" cy="54" rx="35" ry="36"/>`,
-  '#9a6238',
-  `${dots([[13, 48], [87, 48]], 7, '#e8b98a')}
-<ellipse cx="50" cy="54" rx="35" ry="36" fill="#9a6238"/>
-${line('M45 20 q5 7 10 -1', 2.8, '#7a4a26')}
-<circle cx="37" cy="46" r="15" fill="${FACE}"/><circle cx="63" cy="46" r="15" fill="${FACE}"/><ellipse cx="50" cy="68" rx="24" ry="18" fill="${FACE}"/>
-${dots([[46.5, 62], [53.5, 62]], 1.5, INK)}
-${line('M38 70 Q50 81 62 70', 2.8, INK, 'm0')}
-<g class="m1"><path d="M38 69 Q50 89 62 69 Z" fill="${INK}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="50" cy="77.5" rx="6" ry="3" fill="${TONGUE}"/></g>
-${eye(38, 47)}${eye(62, 47)}${cheek(27, 64)}${cheek(73, 64)}`);
+const PINK = '#f4b9cd';
 
-const crab = wrap('crab',
-  `<circle cx="17" cy="24" r="14"/><circle cx="83" cy="24" r="14"/>
-<ellipse cx="24" cy="44" rx="6" ry="13" transform="rotate(-22 24 44)"/><ellipse cx="76" cy="44" rx="6" ry="13" transform="rotate(22 76 44)"/>
-<circle cx="40" cy="38" r="10"/><circle cx="60" cy="38" r="10"/><ellipse cx="50" cy="65" rx="39" ry="25"/>`,
-  '#ef5d48',
-  `<path d="M17 24 L5 12 L21 9 Z" fill="#b83a2a"/><path d="M83 24 L95 12 L79 9 Z" fill="#b83a2a"/>
-<ellipse cx="50" cy="65" rx="39" ry="25" fill="#ef5d48"/>
-<ellipse cx="50" cy="77" rx="25" ry="10.5" fill="#f8937c"/>
-${line('M15 62 l7 5 M17 71 l7 5 M85 62 l-7 5 M83 71 l-7 5', 3, '#c9412f')}
-${dots([[40, 38], [60, 38]], 7.5, '#fff')}
-${eye(40, 38.6, 4)}${eye(60, 38.6, 4)}
-${line('M41 60 Q50 68 59 60', 2.8, INK, 'm0')}
-<g class="m1"><ellipse cx="50" cy="63" rx="6.5" ry="6" fill="${INK}"/><ellipse cx="50" cy="66" rx="3.6" ry="2.3" fill="${TONGUE}"/></g>
-${cheek(28, 63)}${cheek(72, 63)}`);
+// The monkey's face alone: the head and its two ears, filling the token. The face is the one
+// the sitting monkey had, made bigger (drawn in the old coordinates and set down with mk).
+const BROWN = '#9c6840', FACE = '#f4d8ae', EAR = '#e6b48a';
+const MK = 1.18;
+const mk = (pts) => pts.map(([x, y, c]) => [50 + MK * (x - 44.25), 50 + MK * (y - 36), c]);
+const mkAt = (x, y) => mk([[x, y]])[0].slice(0, 2);
+const monkey = cut('monkey',
+  // from the chin, clockwise: left jaw, left ear, the top of the head, right ear, right jaw
+  mk([[44.5, 63.5], [35, 61.5], [26, 57], [20.5, 49, 1], [13, 49.5], [8.5, 42.5], [10, 34], [16, 30.5],
+   [20, 33, 1], [21.5, 22], [29, 13.5], [41, 9], [53, 9.5], [63, 15.5], [68, 25], [68.5, 32, 1], [73, 29.5], [79, 33.5],
+   [80, 41.5], [76, 48], [69, 48.5, 1], [63.5, 56.5], [54.5, 61.5]]),
+  BROWN,
+  // inner ears: the ear's shape, set in, coming to a point at the root
+  shape(mk([[19.5, 40.5, 1], [17, 34.5], [13.5, 35.5], [12, 41], [13.5, 45.5], [17, 46.5]]), EAR) +
+  shape(mk([[69.5, 40.5, 1], [72, 33.5], [75.5, 35], [77, 40.5], [75.5, 45], [72, 46]]), EAR) +
+  // the pale face, with the fur coming down to a point between the eyes
+  shape(mk([[44, 26, 1], [51, 21], [58.5, 21.5], [63.5, 28], [64.5, 38], [62.5, 47], [56, 54.5], [44, 57], [32, 54.5], [25.5, 47],
+    [23.5, 38], [24.5, 28], [29.5, 21.5], [37, 21]]), FACE) +
+  // cheeks
+  brush(mk([[28.5, 46.5], [33.5, 47.5]]), 4 * MK, PINK) + brush(mk([[59.5, 46.5], [54.5, 47.5]]), 4 * MK, PINK) +
+  eyes(...mkAt(44, 37), 10.5 * MK, 3.4 * MK) +
+  // the mouth: the two curves of a "w" while quiet (no line up to the nose), a small round
+  // "o" while it sings
+  brush(mk([[37.6, 48.7], [40.6, 52.1], [44, 49.8]]), 2.1 * MK, INK, 'm0') + brush(mk([[44, 49.8], [47.4, 52.1], [50.4, 48.7]]), 2.1 * MK, INK, 'm0') +
+  oh(...mkAt(44, 51), 3.3 * MK) +
+  dab(...mkAt(41.7, 44.3), 1.2 * MK, 1.5 * MK, -8) + dab(...mkAt(46.3, 44.3), 1.2 * MK, 1.5 * MK, 8));
 
-const flamingo = wrap('flamingo',
-  `<circle cx="50" cy="30" r="22"/><rect x="42" y="44" width="16" height="32" rx="8"/><ellipse cx="50" cy="78" rx="32" ry="16"/>`,
-  '#ff8eb1',
-  `<ellipse cx="26" cy="78" rx="9" ry="12" transform="rotate(24 26 78)" fill="#f5689a"/><ellipse cx="74" cy="78" rx="9" ry="12" transform="rotate(-24 74 78)" fill="#f5689a"/>
-${line('M46.5 56 V68', 3, '#ffb4cc')}
-<path class="m1" d="M45 52 Q50 63 55 52 Z" fill="#7a2d1a" stroke="#7a2d1a" stroke-width="2" stroke-linejoin="round"/>
-<path d="M41 33 Q50 28 59 33 L56 50 Q50 58 44 50 Z" fill="#fff3df"/>
-<path d="M45 44 H55 L56 50 Q50 58 44 50 Z" fill="${INK}"/>
-${eye(37, 27)}${eye(63, 27)}${cheek(31, 38, 4.6)}${cheek(69, 38, 4.6)}`);
+// ---- crab: a flat, wide body with dot eyes and a big claw held up at each end ----
+const CRAB = '#ee6a52', CRAB_CHEEK = '#f9b3ae';
 
-const toucan = wrap('toucan',
-  `<ellipse cx="38" cy="58" rx="27" ry="34"/><path d="M50 22 Q92 14 97 46 Q78 52 52 47 Z"/>`,
-  '#2c2832',
-  `<ellipse cx="22" cy="64" rx="8" ry="18" transform="rotate(12 22 64)" fill="#47414f"/>
-<ellipse cx="46" cy="53" rx="13" ry="16" fill="#fff6dd"/>
-<ellipse cx="40" cy="88" rx="10" ry="4.5" fill="#e8453a"/>
-<path d="M50 22 Q92 14 97 46 Q78 52 52 47 Z" fill="#ffab2e"/>
-<path d="M51 24 Q88 17 95 40 Q84 25 52 30 Z" fill="#ffe066"/>
-<path d="M90 30 Q97 38 97 46 Q92 48 88 47 Q92 40 90 30 Z" fill="#e8453a"/>
-${line('M53 38 Q76 37 93 43.5', 1.9, '#a85a10', 'm0')}
-<path class="m1" d="M53 36 Q76 34.5 93 42.5 Q76 42.5 54 41 Z" fill="#5a1f14"/>
-<circle cx="40" cy="31" r="8.2" fill="#63c3e6"/>
-${eye(40, 31, 4.6)}`);
+// One claw: a round mitt on a narrower wrist, split at the top by a deep notch into a longer
+// finger on the outside and a shorter one on the inside. Drawn about the mitt's middle for the
+// left side, from the wrist's outer side round to its inner side.
+const CLAW = [[-8.5, 14], [-12.5, 7], [-14.5, -3], [-13, -13], [-8, -21.5, 1], [0.5, -6, 1], [9.5, -16.5, 1], [13.5, -8],
+  [14, 2], [11, 9.5], [8, 14]];
+const clawL = (cx, cy, k = 1, rot = 0) => place(CLAW, cx, cy, k, rot);
+// The right claw, the left one's mirror image, its points in clockwise order.
+const clawR = (cx, cy, k = 1, rot = 0) => place(CLAW.map(([x, y, c]) => [-x, y, c]), cx, cy, k, rot).reverse();
 
-const parrot = wrap('parrot',
-  `<ellipse cx="43" cy="17" rx="5.5" ry="11" transform="rotate(-22 43 17)"/><ellipse cx="57" cy="17" rx="5.5" ry="11" transform="rotate(22 57 17)"/><ellipse cx="50" cy="14" rx="5.5" ry="12"/><circle cx="50" cy="57" r="36"/>`,
-  '#e8473c',
-  `<ellipse cx="17" cy="62" rx="7" ry="15" transform="rotate(14 17 62)" fill="#ffd23f"/><ellipse cx="83" cy="62" rx="7" ry="15" transform="rotate(-14 83 62)" fill="#ffd23f"/>
-<ellipse cx="18" cy="72" rx="4.5" ry="9" transform="rotate(20 18 72)" fill="#3f8fe0"/><ellipse cx="82" cy="72" rx="4.5" ry="9" transform="rotate(-20 82 72)" fill="#3f8fe0"/>
-${line('M41 80 q3 3.5 6 0 M53 80 q3 3.5 6 0 M47 86.5 q3 3.5 6 0', 2, '#c2332a')}
-${dots([[36, 47], [64, 47]], 12.5, '#fff8ee')}
-${tri('M44.5 62 H55.5 L50 70 Z', '#3b2a1f', 'm0')}
-<g class="m1">${tri('M44 65 H56 L50 77 Z', '#3b2a1f')}<ellipse cx="50" cy="69" rx="3" ry="2.2" fill="${TONGUE}"/></g>
-<path d="M40 53 Q50 44 60 53 Q58 63 50 67.5 Q42 63 40 53 Z" fill="#f7e9c8"/>
-${eye(36, 47)}${eye(64, 47)}`);
+// The body is a wide, soft oval, not quite twice as wide as tall; each claw grows straight out
+// of one end of it, its outer side running on from the body's side, and leans out a little.
+// Six little round feet peep out from under it, three each side.
+const foot = (x, y, r = 3.4) => blob([0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+  const a = (i * Math.PI) / 4, k = i % 2 ? 0.96 : 1.04; // clockwise, like the body, so the two join into one piece
+  return [x + Math.cos(a) * r * k, y + Math.sin(a) * r * 1.06 * k];
+}));
+const FEET = [[15.8, 83], [28.2, 90], [40.8, 92.5]];
+const crab = cut('crab',
+  // from the bottom, clockwise: the body's left end running up into the left claw, the body's
+  // top, the right claw running down into the body's right end
+  [[50, 91], [36, 89.6], [23.5, 85.4], [14.5, 78.5], [10.5, 69.5], [10.5, 61.5], ...clawL(19, 42, 0.86, -12),
+   [28.5, 52.5, 1], [39, 49.5], [50, 49], [61, 49.5], [71.5, 52.5, 1], ...clawR(81, 42.5, 0.87, 13),
+   [89.5, 62], [90, 70], [86, 79], [77, 85.8], [64.5, 89.6]],
+  CRAB,
+  strokes([[26, 71.5], [32, 72.5]], 5, CRAB_CHEEK) +
+  eyes(50, 64, 13) +
+  smileOh(50, 77, 8, 4.4),
+  '', FEET.map(([x, y]) => foot(x, y) + foot(100.4 - x, y)).join(''));
 
-const pelican = wrap('pelican',
-  `<ellipse cx="14" cy="64" rx="10" ry="18" transform="rotate(16 14 64)"/><ellipse cx="86" cy="64" rx="10" ry="18" transform="rotate(-16 86 64)"/>
-<ellipse cx="50" cy="64" rx="34" ry="26"/><circle cx="50" cy="28" r="23"/><rect x="37" y="30" width="26" height="66" rx="13"/>`,
-  '#fbf4e6',
-  `<ellipse cx="14" cy="64" rx="6" ry="13" transform="rotate(16 14 64)" fill="#e2d6bf"/><ellipse cx="86" cy="64" rx="6" ry="13" transform="rotate(-16 86 64)" fill="#e2d6bf"/>
-<ellipse cx="50" cy="64" rx="34" ry="26" fill="#fbf4e6"/><circle cx="50" cy="28" r="23" fill="#fbf4e6"/>
-<rect x="37" y="34" width="26" height="62" rx="13" fill="#ffc94a"/>
-<ellipse class="m1" cx="50" cy="86" rx="9.5" ry="7" fill="#b0531a"/>
-<rect x="44" y="32" width="12" height="51" rx="6" fill="#ff9a2e"/><circle cx="50" cy="80" r="3" fill="#e8553a"/>
-${eye(37, 26)}${eye(63, 26)}${cheek(28, 37, 4.6)}${cheek(72, 37, 4.6)}`);
+// ---- hummingbird: three takes on one bird, differing in the feathers, the open beak, the
+// breast and how big the head is against the wings ----
+// The id stays "flamingo": the recorded music is keyed to it. (The flamingo's shape did not
+// work; the hummingbird replaces it.)
+// A round green bird, its wings out and buzzing at each side, its breast magenta; the long,
+// fine beak points down. On a note it shuts its eyes, each a small "u".
+const HUM = '#3fb79b', HUM_W = '#8fdcc4', GORGET = '#ec4f8e', BILL_D = '#4a3a33';
+// Outlines: from the bottom, clockwise: the body's left side, the left wing (corner at its
+// root, round tip), the head, the right wing, the body's right side.
+// The head a little smaller than the body below it, the wings as wide as the token allows.
+const HUM_SMALL_HEAD = [[50, 93], [35, 90.5], [24.5, 83], [20, 73.5, 1], [12, 72.5], [6, 66.5], [4.5, 56.5], [6.5, 47],
+  [12.5, 42.5], [20, 46], [26, 51, 1], [28, 41.5], [34, 32.5], [42, 27.5], [50, 26], [58, 27.5], [66, 32.5], [72, 41.5],
+  [74, 51, 1], [80.5, 45.5], [87.5, 42], [93.5, 46], [95.5, 56], [93.5, 66], [87.5, 72], [80, 73, 1], [75.5, 83], [65, 90.5]];
+// The same with taller wings, reaching higher and lower.
+const HUM_TALL_WINGS = [[50, 93], [35, 90.5], [25, 84], [21, 76.5, 1], [12, 76], [6, 70], [4.5, 59], [6, 47.5], [11.5, 40],
+  [18.5, 40.5], [26, 49, 1], [28, 40.5], [34, 32], [42, 27.5], [50, 26], [58, 27.5], [66, 32], [72, 40.5], [74, 49, 1],
+  [81.5, 40], [88.5, 39.5], [94, 47], [95.5, 59], [94, 70], [88, 75.5], [79, 76.5, 1], [75, 84], [65, 90.5]];
+// The closed beak: long and fine, from its root between the eyes down to a sharp point.
+const BEAK = [[45.5, 53.5, 1], [50, 51.5], [54.5, 53.5, 1], [52.8, 61], [51.2, 71], [50, 82, 1], [48.8, 71], [47.2, 61]];
+// t: { id, outline, wings (inside the left wing, mirrored), breast }.
+// An eye shut in a "u". The stroke is laid once each way, so both ends come out alike.
+const shut = (x, y, r) => {
+  const pts = [[x - r * 1.3, y - r * 0.55], [x - r * 0.85, y + r * 0.45], [x, y + r * 0.85], [x + r * 0.85, y + r * 0.45], [x + r * 1.3, y - r * 0.55]];
+  return brush(pts, r * 0.72, INK, 'm1') + brush([...pts].reverse(), r * 0.72, INK, 'm1');
+};
+const hummer = (t) => cut(t.id, t.outline, HUM,
+  t.wings + shape(t.breast, GORGET) +
+  `<g class="m0">${eyes(50, 45.5, 12, 3.3)}</g>` + shut(38, 45.5, 3.3) + shut(62, 45.5, 3.3) +
+  shape(BEAK, BILL_D));
+
+// Wings: long pale feathers, each tapering to a point at the shoulder and fanning out to the
+// wing's edge, green between them, so no straight edge shows where the wing meets the body.
+const fanFeathers = both([[25, 57, 1], [18.5, 51], [11.5, 46], [3, 42], [1.5, 48.5], [9, 52.5], [17.5, 56.5]], HUM_W) +
+  both([[25, 61, 1], [17, 58.3], [9, 57], [0, 57], [0, 63], [9, 63.3], [17, 63]], HUM_W) +
+  both([[25, 65, 1], [17.5, 66], [10, 68.5], [2, 73], [7, 79], [13.5, 73.5], [19, 68.5]], HUM_W);
+// The same fan, set in: each feather ends in a round tip inside the wing, a green rim round it.
+const roundFeathers = both([[24.5, 57, 1], [19, 52], [13.5, 48.5], [9.5, 48], [8.5, 50.5], [12, 53.3], [18, 56.6]], HUM_W) +
+  both([[24.5, 61, 1], [17.5, 58.6], [11, 57.6], [7.5, 59.2], [8.5, 62], [11.5, 62.6], [18, 62.6]], HUM_W) +
+  both([[24.5, 65, 1], [18.5, 66.2], [13, 68], [9.5, 70.5], [11, 72.8], [14.5, 71.8], [19.5, 68.2]], HUM_W);
+// Four feathers fanning over the taller wing, out to its edge.
+const tallFeathers = both([[25.5, 55, 1], [20, 47.5], [14, 41], [7, 35], [3.5, 40.5], [10, 46], [17.5, 53.5]], HUM_W) +
+  both([[25.5, 59, 1], [17.5, 54.5], [9.5, 51], [0, 49], [0, 55], [9, 56.5], [17.5, 58.8]], HUM_W) +
+  both([[25.5, 63, 1], [17.5, 62.8], [9, 63.5], [0, 65], [1, 71], [9.5, 68.5], [18, 65.8]], HUM_W) +
+  both([[25.5, 67, 1], [19, 69.5], [13, 73.5], [7.5, 80], [14, 82], [17.5, 76], [21.5, 71]], HUM_W);
+
+// A: the smaller head; a fan of three long feathers running out to the wing's edge; a breast
+// of middle size.
+const hummingbirdA = hummer({
+  id: 'hum-a', outline: HUM_SMALL_HEAD, wings: fanFeathers,
+  breast: [[18, 90], [25, 79.5], [36, 72], [50, 69], [64, 72], [75, 79.5], [82, 90], [70, 100], [30, 100]],
+});
+// B: the smaller head; the three feathers set in with round tips; a smaller
+// breast, low down.
+const hummingbirdB = hummer({
+  id: 'hum-b', outline: HUM_SMALL_HEAD, wings: roundFeathers,
+  breast: [[23, 93], [29, 83], [39, 76.5], [50, 74], [61, 76.5], [71, 83], [77, 93], [62, 100], [38, 100]],
+});
+// C: taller wings with four feathers; a bigger breast.
+const hummingbirdC = hummer({
+  id: 'hum-c', outline: HUM_TALL_WINGS, wings: tallFeathers,
+  breast: [[15, 88], [22, 76], [34, 68.5], [50, 65.5], [66, 68.5], [78, 76], [85, 88], [72, 100], [28, 100]],
+});
+const flamingo = hummingbirdA;
+
+// A sloth. The id stays "toucan": the recorded music is keyed to it.
+const toucan = cut('toucan',
+  // from the left cheek, clockwise; a lick of fur on top
+  [[9, 60], [10, 46], [16, 33], [26, 23.5], [36, 18], [42, 17, 1], [46, 9.5], [54, 6.5, 1], [55.5, 12.5], [59, 17, 1], [70, 21],
+   [81, 30], [89, 43], [92, 57], [89, 71], [80, 83], [66, 91], [50, 93], [34, 91], [20, 83], [12, 72]],
+  '#b89c7e',
+  // the pale face
+  shape([[50, 34, 1], [60, 30], [72, 34], [80, 45], [82, 58], [77, 71], [66, 80], [50, 84], [34, 80], [23, 71], [18, 58], [20, 45],
+    [28, 34], [40, 30]], '#f7e8cf') +
+  // dark patches, from the eyes outward and down
+  both([[42, 51.5], [39, 45.5], [32, 43.5], [25, 47], [20, 55], [18, 63], [18.5, 70, 1], [24, 67], [31, 62], [38.5, 58]], '#8f6a4d') +
+  eyes(50, 51.5, 15.5, 3.4) +
+  smile(50, 73, 9, '#5d4030') +
+  shape([[45.5, 60], [50, 58.6], [54.5, 60], [53, 64], [50, 65.2], [47, 64]], '#5d4030'));
+
+// A scarlet macaw (token id "parrot"), the whole bird from the front: a plump body, a pale
+// bare patch round each eye, the hooked beak between them, yellow and blue wings, and three
+// soft feathers on top, swept to the right.
+const MACAW = '#e5483d', BARE = '#fff6e6', HORN = '#f8d897', BEAK_D = '#4d3b35', WING_Y = '#ffcf45', WING_B = '#4a94dc';
+const parrot = cut('parrot',
+  // from the lower left, clockwise; the tuft starts at a corner and ends in one
+  [[22, 85], [14, 75], [12, 63], [16, 52], [23, 43], [25, 33], [30, 24], [39, 18.5, 1], [37.5, 12], [41, 6.5], [47, 7],
+   [48.5, 12, 1], [51, 7], [56.5, 6.5], [59.5, 10.5], [58.5, 14.5, 1], [63, 11], [67, 13], [66, 17.5], [62, 20, 1], [70.5, 25.5],
+   [75, 34], [77, 43], [84, 52], [88, 63], [87, 75], [79, 86], [66, 92.5], [50, 94], [34, 92.5]],
+  MACAW,
+  // wings: yellow leaves on the body's edge, each with a blue feather set in
+  both([[15, 60, 1], [22, 65], [26.5, 72], [26.5, 80], [23, 89, 1], [8, 95], [2, 78], [5, 62]], WING_Y) +
+  both([[12, 71, 1], [18.5, 74.5], [21.5, 80], [20.5, 87, 1], [8, 93], [2, 82]], WING_B) +
+  // the bare pale face: a cheek patch each side of the beak, the eye high in it
+  both([[45, 46], [38, 42.5], [30, 43], [24.5, 48], [23, 55.5], [26, 63], [32.5, 68], [40, 69], [46, 66]], BARE) +
+  eyes(50, 52, 15.5) +
+  // the lower beak, dark: tucked under the hook while quiet, dropped while it sings, with the
+  // mouth between
+  shape([[43.5, 66], [50, 64], [56.5, 66], [55, 71.5], [50, 76], [45, 71.5]], BEAK_D, 'm0') +
+  `<g class="m1">${shape([[42.5, 67], [50, 65], [57.5, 67], [56.5, 75], [50, 82], [43.5, 75]], BEAK_D)}${
+    shape([[44.5, 66], [50, 64.5], [55.5, 66], [54.3, 73], [50, 77.5], [45.7, 73]], MOUTH)}${dab(50, 74.6, 2.3, 1.6, 0, TONGUE)}</g>` +
+  // the big hooked upper beak
+  shape([[38, 52.5, 1], [44, 47], [50, 45.5], [56, 47], [62, 52.5, 1], [60.5, 61], [55.5, 67], [50, 72.5, 1], [44.5, 67], [39.5, 61]], HORN));
+
+// A jaguar cub. The id stays "pelican": the recorded music is keyed to it.
+const SPOT = '#6f4722';
+const pelican = cut('pelican',
+  // from the left cheek, clockwise. Small round ears, each between two corners.
+  [[9, 62], [10, 48], [16, 37, 1], [10, 28], [12, 17], [21, 11], [31, 14], [36, 24, 1], [50, 20], [64, 23, 1], [69, 13], [79, 9],
+   [88, 15], [91, 26], [85, 37, 1], [91, 49], [91, 63], [84, 78], [68, 89], [50, 92], [32, 89], [16, 78]],
+  '#f0b440',
+  // inner ears: the ear's shape, set in
+  shape([[19, 32, 1], [15.5, 26], [16.5, 19.5], [22, 16], [28.5, 18], [31.5, 25, 1]], '#fbe3bd') +
+  shape([[68.5, 24, 1], [72, 16.5], [79, 14], [85, 18], [86.5, 25.5], [82, 32, 1]], '#fbe3bd') +
+  // spots: one on the brow, a pair beside it, two on each cheek
+  shape([[46.8, 28], [50, 26.5], [53.2, 28], [52.8, 33], [50, 35.5], [47.2, 33]], SPOT) +
+  both([[31.5, 34.5], [35, 31], [39.5, 31.5], [41, 35], [38, 38.5], [33.5, 38.5]], SPOT) +
+  both([[13.5, 56.5], [17, 53], [21.5, 54], [22.5, 58.5], [19.5, 62.5], [14.5, 61.5]], SPOT) +
+  both([[19, 70.5], [23.5, 68], [27.5, 70], [28, 74.5], [24, 77.5], [19.5, 76]], SPOT) +
+  // muzzle
+  shape([[33, 70], [38, 62.5], [50, 60], [62, 62.5], [67, 70], [62, 79.5], [50, 83], [38, 79.5]], '#fff3e0') +
+  eyes(50, 51, 16) +
+  mouthSings(50, 71.5) +
+  shape([[45.5, 63.2], [50, 62.2], [54.5, 63.2], [52, 67.5], [48, 67.5]], '#ee7d92'));   // nose, over the line
 
 // ---------- mats ----------
-const palmIcon = icon(`<path d="M45 92 C45 68 49 54 55 41 L62 44 C57 56 55 70 56 92 Z"/>
-<path d="M58 42 C44 28 26 30 12 44 C28 38 44 40 58 47 Z"/><path d="M58 42 C50 22 34 12 18 15 C32 21 46 30 55 45 Z"/>
-<path d="M58 42 C62 24 76 12 92 15 C80 21 69 31 62 45 Z"/><path d="M58 42 C72 31 88 35 95 50 C83 42 71 42 60 47 Z"/>
-<circle cx="54" cy="47" r="5"/><circle cx="63" cy="48" r="4.5"/>`);
-const pineIcon = (c) => icon(`<path d="M50 40 L41 14 L50 25 L58 9 L57 27 L69 17 L60 40 Z"/>
-<ellipse cx="50" cy="64" rx="22" ry="27"/>
-<path d="M33 52 L62 86 M30 66 L50 90 M44 40 L71 72 M67 52 L38 86 M70 66 L50 90 M56 40 L29 72" stroke="${c}" stroke-width="2.6" fill="none"/>`);
-const shellIcon = (c) => icon(`<path d="M50 88 L10 46 C12 16 88 16 90 46 Z"/><rect x="38" y="82" width="24" height="9" rx="4"/>
-<path d="M50 84 L24 34 M50 84 L38 25 M50 84 L50 22 M50 84 L62 25 M50 84 L76 34" stroke="${c}" stroke-width="3" stroke-linecap="round" fill="none"/>`);
+// One bold silhouette each, in white.
+const W = '#fff';
+// ---- palm: the "umbrella" palm (four fronds hanging low, a leaning trunk) with its crown
+// tilted a little to the right, the way the trunk leans, as if the wind were moving it ----
+const mirror = (pts, cx) => pts.map(([x, y, c]) => [2 * cx - x, y, c]);
+const UPPER = [[58, 44], [50, 27], [38, 18], [25, 19], [14, 29], [12, 44, 1], [22, 35], [33, 33], [45, 46]];
+const LOWER = [[52, 38], [40, 36], [29, 41], [21, 52], [19, 64], [22, 76, 1], [29, 63], [38, 55], [52, 54]];
+// A frond turned 10 degrees clockwise about the top of the trunk, and set 3 to the left.
+const frond = (pts) => shape(turn(pts, 53, 45, 10).map(([x, y, c]) => [x - 3, y, c]), W);
+const palmIcon = icon(
+  shape([[22, 88, 1], [27, 78], [35, 63], [46, 47], [63, 47], [56, 62], [51, 77], [52, 88, 1]], W) +
+  frond(UPPER) + frond(mirror(UPPER, 53)) + frond(LOWER) + frond(mirror(LOWER, 53)));
+// A pineapple: a crown of five leaves and the fruit, cut into diamonds by four bold grooves
+// (c: the mat's colour, for the grooves).
+const pineIcon = (c) => icon(
+  shape([[39, 48, 1], [32, 42], [23, 31, 1], [35, 35, 1], [35.5, 26], [33, 14, 1], [43.5, 27, 1], [46, 19], [50, 9, 1], [54, 19],
+    [56.5, 27, 1], [67, 14, 1], [64.5, 26], [65, 35, 1], [77, 31, 1], [68, 42], [61, 48, 1]], W) +
+  shape([[50, 44], [62, 46], [70, 54], [72.5, 66], [70, 78], [62, 86.5], [50, 88.5], [38, 86.5], [30, 78], [27.5, 66], [30, 54], [38, 46]], W) +
+  `<path d="M31 57 L59 88 M41 46 L72 77 M69 57 L41 88 M59 46 L28 77" stroke="${c}" stroke-width="4.4" stroke-linecap="round" fill="none"/>`);
+// A scallop: five ribs fanning out from the hinge, with a cut between each two.
+const shellIcon = icon(
+  shape([[12, 44], [17.8, 34.9, 1], [35, 57.5, 1], [22.2, 32.1, 1], [26, 22], [35.4, 20, 1], [44, 50.5, 1], [40.6, 19, 1], [50, 13],
+    [59.4, 19, 1], [56, 50.5, 1], [64.6, 20, 1], [74, 22], [77.8, 32.1, 1], [65, 57.5, 1], [82.2, 34.9, 1], [88, 44], [84, 56],
+    [60, 78, 1], [68, 80, 1], [66, 88, 1], [34, 88, 1], [32, 80, 1], [40, 78, 1], [16, 56]], W));
 const chiliIcon = icon(`<path d="M34 30 C20 50 30 80 72 90 C82 92 87 86 81 82 C58 74 52 54 55 36 C50 26 40 24 34 30 Z"/>
 <path d="M46 28 C46 18 52 12 60 12" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/>`);
+
+// Options for the owner to pick from (see options-lab.html). The theme itself uses option A.
+export const options = {
+  tokens: {
+    flamingo: [hummingbirdA, hummingbirdB, hummingbirdC],
+  },
+};
 
 // ---------- the songs ----------
 // Both are original: no existing tune is used. The trumpet stays between C4 and D5.
@@ -275,7 +439,7 @@ export default {
   mats: [
     { id: 'palm', color: '#8fd45c', deep: '#5fae35', icon: palmIcon },
     { id: 'pineapple', color: '#ffd04a', deep: '#e0a62a', icon: pineIcon('#ffd04a') },
-    { id: 'shell', color: '#ff93b4', deep: '#e0648b', echo: 0.38, rev: 0.45, icon: shellIcon('#ff93b4') },
+    { id: 'shell', color: '#ff93b4', deep: '#e0648b', echo: 0.38, rev: 0.45, icon: shellIcon },
     { id: 'chili', color: '#f0553f', deep: '#c43424', icon: chiliIcon },
   ],
 

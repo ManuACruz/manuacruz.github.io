@@ -2,74 +2,155 @@
 // beats. Figures sleep with their eyes shut and open them on each note. Mats: house (plain),
 // tree (rocking), mountain (high and slow, with echo), waves (flowing).
 
-import { INK, PINK, eye, cheek, line, sleepy, wrap, icon } from '../art.js?v=14';
+import { INK, MOUTH, TONGUE, cut, shape, brush, dab, sleepyEyes, mouthUnder, icon } from '../art.js?v=16';
 
 // ---------- figures ----------
-const smile = (x, y, w = 5) => line(`M${x - w} ${y} Q${x} ${y + w * 0.85} ${x + w} ${y}`, 2.4, INK, 'm0');
-const ooh = (x, y) => `<ellipse class="m1" cx="${x}" cy="${y}" rx="3.8" ry="4.6" fill="${INK}"/>`;
+// Everybody is asleep: eyes shut while quiet (sleepyEyes), open on each note. Mouths stay
+// tiny. The things (moon, star, cloud) hum a very small "o"; the animals keep their own mouth.
+const CHEEK = '#f6b3c0';
+// A small shut smile, shown while quiet.
+const smile = (cx, y, w = 4.2) =>
+  brush([[cx - w, y - w * 0.05], [cx - w * 0.6, y + w * 0.42], [cx, y + w * 0.62], [cx + w * 0.6, y + w * 0.42], [cx + w, y - w * 0.05]], 2.5, INK, 'm0');
+// The little "o" of a hum, shown on a note.
+const hum = (cx, y, r = 2.9) => `<g class="m1">${dab(cx, y, r, r * 1.18, 0, MOUTH)}</g>`;
+// One soft pink dab on each cheek, mirrored about cx.
+const cheeks = (cx, y, gap, w = 5.4, c = CHEEK) =>
+  brush([[cx - gap - 3.4, y + 0.6], [cx - gap + 3.4, y - 0.4]], w, c) + brush([[cx + gap + 3.4, y + 0.6], [cx + gap - 3.4, y - 0.4]], w, c);
+// The mouth of an animal with a nose (sheep, fox): a clean, straight line down from the nose
+// (top: where it starts, under the nose), then the two curves of the "w", drawn from the
+// middle outwards so they mirror. (cx, y): where the curves meet. On a note a small mouth
+// opens under them. Draw the nose after it, so the nose sits over the top of the line.
+const muzzle = (cx, y, top, k = 0.8) =>
+  mouthUnder(cx, y, y + 3.1 * k, k) +
+  [-1, 1].map((s) => brush([[cx, y], [cx + s * 4.5 * k, y + 3 * k], [cx + s * 8.5 * k, y - 1.5 * k]], 2.8 * k)).join('') +
+  `<path d="M${cx} ${top}V${y + 0.4 * k}" fill="none" stroke="${INK}" stroke-width="${2.4 * k}" stroke-linecap="round"/>`;
 
-const moon = wrap('moon',
-  `<circle cx="50" cy="57" r="36"/><path d="M17 44 C22 8 58 0 84 18 C76 22 74 32 82 44 Z"/><path d="M15 40 Q50 28 85 40 L85 49 Q50 37 15 49 Z"/><circle cx="86" cy="17" r="8"/>`,
+// Moon: a full moon in a night cap. The cap flops over to the right and its pompom rests on
+// the cheek. On the left the band ends in a soft round roll, a little wider than the head.
+// Where the pieces meet, the paint runs through the outline's own points (the two ends of the
+// band on the left, the two ends of the pompom) and overshoots from there, so no sliver of the
+// neighbour's colour is left between a piece and the edge.
+const CAP = '#7f86d6', CAP_L = '#a5aaee', CAP_D = '#5d64bb', FLEECE = '#fff9ee';
+const moon = cut('moon',
+  // from the left cheek, clockwise. The moon is a circle (middle 45.5, 62) and stays on it all
+  // the way up to where the band begins (16.8, 48.2); no corners on this side: the band's end
+  // swells out only a little, round, then runs into the cap. Then over the cap, down the
+  // hanging tip to the pompom (corner), round the pompom to where it meets the cheek (corner),
+  // and the chin.
+  [[14.2, 66], [14.2, 59], [15.3, 53], [17.2, 47.8, 1], [15, 48.7], [13.2, 46.9], [12.6, 42.5], [13.8, 36.6], [17.5, 28], [26, 19.5], [38.5, 13],
+   [53.5, 8.5], [69, 6.4], [81.5, 9.8], [89.5, 19], [92, 32], [91.5, 43], [90.5, 52.3, 1], [94.5, 56], [95.5, 62.5],
+   [93, 68], [88, 71.2], [82, 70.5], [78.4, 68.1, 1], [74.5, 75.5], [68.5, 84.5], [60, 90.5], [50, 93], [39, 92.5],
+   [28, 88], [19.5, 79]],
   '#fff1c4',
-  `<circle cx="67" cy="81" r="4.5" fill="#f0dc9c"/><circle cx="33" cy="83" r="3" fill="#f0dc9c"/>
-<path d="M17 44 C22 8 58 0 84 18 C76 22 74 32 82 44 Z" fill="#7f86d6"/>
-${line('M34 30 l4 4 M50 20 l3 5 M64 24 l-2 5', 2.4, '#a9aef0')}
-<path d="M15 40 Q50 28 85 40 L85 49 Q50 37 15 49 Z" fill="#fff"/>
-<circle cx="86" cy="17" r="8" fill="#fff"/>
-${sleepy(37, 63)}${sleepy(63, 63)}${cheek(27, 72)}${cheek(73, 72)}
-${smile(50, 72)}${ooh(50, 75)}`);
+  // craters: one large, low on the right, one small, low on the left, one on the forehead
+  shape([[58, 85.5], [61.5, 82], [67, 81.5], [71, 84.5], [70, 89], [64, 91], [59.5, 89.5]], '#f1dea0') +
+  shape([[33, 86.5], [35.5, 84.5], [39, 85.5], [39.5, 88.5], [36.5, 90], [33.5, 89]], '#f1dea0') +
+  shape([[48.6, 50.6], [50, 47.9], [53.5, 47], [56.6, 48.4], [57.2, 51.4], [54.6, 53.4], [50.6, 53.1]], '#f1dea0') +
+  // the cap: its round part (its lower edge is hidden under the band)
+  shape([[-6, 45, 1], [-6, -6, 1], [106, -6, 1], [106, 41, 1], [80, 39], [63, 35], [45, 34], [26, 36.5], [10, 42]], CAP) +
+  // a stripe round it, the same curve as the band's top edge, a fixed step above it
+  shape([[5, 32.4, 1], [13.8, 27.6], [26, 22], [45, 19.5], [63, 20], [84, 24, 1], [84, 28.5, 1], [63, 24.5], [45, 24], [26, 26.5],
+    [13.8, 32.1], [5, 36.9, 1]], CAP_L) +
+  // the band, a little askew. Its top edge runs through the outline's point at (13.8, 36.6), its
+  // bottom edge through the corner at (17.2, 47.8), and both go on past the edge.
+  shape([[5, 41.4, 1], [13.8, 36.6], [26, 31], [45, 28.5], [63, 29], [86, 33.3, 1], [86, 45.3, 1], [63, 41], [45, 40.5], [26, 43.5],
+    [17.2, 47.8, 1], [14.5, 52, 1], [3, 56, 1]], FLEECE) +
+  // the tip, flopped over in front of the band, narrowing down to the pompom, with one stripe
+  // level with the middle of the band
+  shape([[68.5, 0, 1], [70.3, 3.5], [74.5, 15], [77, 27], [78.2, 38], [78.6, 48], [78.6, 60, 1], [100, 60, 1], [100, 0, 1]], CAP) +
+  shape([[78, 35, 1], [85, 35.7], [100, 35, 1], [100, 40.5, 1], [85, 41.2], [78.4, 40.5, 1]], CAP_L) +
+  // its front edge, drawn the whole way down: it starts off the top and ends under the pompom
+  brush([[70.3, 3.5], [74.5, 15], [77, 27], [78.2, 38], [78.6, 48], [78.6, 58]], 2.3, CAP_D) +
+  // the pompom: a round ball over the end of the tip and the edge of the cheek. It runs
+  // through the outline's two corners there and overshoots the outline between them.
+  shape([[90.5, 52.3, 1], [99, 53], [101, 62.5], [97, 72], [88, 76.5], [81.5, 73.5], [78.4, 68.1, 1], [76.3, 64.8], [75.5, 60.5],
+    [77, 55.8], [80.5, 52.3], [85.5, 51]], FLEECE) +
+  sleepyEyes(45.5, 63.5, 13) + cheeks(45.5, 72, 19.5) +
+  smile(45.5, 72.5) + hum(45.5, 74.5));
 
-const starPath = Array.from({ length: 10 }, (_, i) => {
-  const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 23 : 46;
-  return `${i ? 'L' : 'M'}${(50 + Math.cos(a) * r).toFixed(1)} ${(54 + Math.sin(a) * r).toFixed(1)}`;
-}).join(' ') + ' Z';
-const star = wrap('star',
-  `<path d="${starPath}"/>`,
+// Star: a fat, slightly tilted star with soft tips.
+const star = cut('star',
+  [[43, 13], [47.5, 10], [52, 12.5], [63.5, 31, 1], [85.5, 33.5], [90, 37], [89.5, 42], [74.5, 58.5, 1], [80, 81],
+   [77.5, 86.5], [72.5, 87.5], [51.5, 77.5, 1], [32, 90], [27, 89.5], [24.5, 85], [26.5, 62, 1], [9.5, 47.5], [8.5, 42.5],
+   [11.5, 38.5], [34, 33.5, 1]],
   '#ffd35a',
-  `${sleepy(41, 53, 4)}${sleepy(59, 53, 4)}${cheek(35, 61, 4)}${cheek(65, 61, 4)}
-${smile(50, 61, 4)}${ooh(50, 64)}`);
+  sleepyEyes(50, 51, 9.5, 3.2) + cheeks(50, 58.5, 14.5, 4.8, '#ffb68f') +
+  smile(50, 58.5, 3.6) + hum(50, 60.5, 2.7));
 
-const owl = wrap('owl',
-  `<path d="M17 42 L20 10 L45 27 Z"/><path d="M83 42 L80 10 L55 27 Z"/><ellipse cx="50" cy="58" rx="35" ry="37"/>`,
-  '#8f6fc0',
-  `<ellipse cx="50" cy="76" rx="20" ry="17" fill="#e2d4f5"/>
-${line('M41 72 l3 3 l3 -3 M53 72 l3 3 l3 -3 M47 81 l3 3 l3 -3', 2, '#b9a0e0')}
-<ellipse cx="17" cy="66" rx="6" ry="15" transform="rotate(10 17 66)" fill="#7556a8"/><ellipse cx="83" cy="66" rx="6" ry="15" transform="rotate(-10 83 66)" fill="#7556a8"/>
-<circle cx="36" cy="46" r="14" fill="#f7f0ff"/><circle cx="64" cy="46" r="14" fill="#f7f0ff"/>
-${sleepy(36, 47, 6.5)}${sleepy(64, 47, 6.5)}
-<path d="M46 57 L54 57 L50 64 Z" fill="#ffb02e" stroke="#ffb02e" stroke-width="2.5" stroke-linejoin="round"/>`);
+// Owl: the whole bird. Wings that follow the sides, a pale belly with three feather marks,
+// dot eyes, a little beak that opens on a hoot.
+const OWL = '#8f6fc0', OWL_D = '#7556a8', OWL_P = '#e2d4f5', OWL_M = '#b9a0e0';
+const feather = (x, y, c) => brush([[x - 3.2, y - 2], [x, y + 1.7]], 2.2, c) + brush([[x + 3.2, y - 2], [x, y + 1.7]], 2.2, c);
+// the outline from the right shoulder, round the bottom, up to the left shoulder
+const owlLow = [[88, 51], [89, 64], [85, 77], [74, 87.5], [59, 92.5], [42, 92.5], [27, 88], [15.5, 77], [11.5, 64], [12, 51]];
+const owlBody =
+  shape([[3, 50], [13.5, 48.5], [21, 54], [24.5, 65], [22.5, 76], [16, 86, 1], [3, 90]], OWL_D) +
+  shape([[97, 50], [86.5, 48.5], [79, 54], [75.5, 65], [77.5, 76], [84, 86, 1], [97, 90]], OWL_D) +
+  shape([[34, 75], [40, 67], [50, 64.5], [60, 67], [66, 75], [65, 86], [58, 97], [42, 97], [35, 86]], OWL_P) +
+  feather(43, 75.5, OWL_M) + feather(57, 75.5, OWL_M) + feather(50, 83.5, OWL_M);
+// the pale face patch: two lobes, one round each eye, joined over the beak
+const owlMask = shape([[50, 34], [41, 28.5], [29.5, 29], [21.5, 37], [21, 48], [28, 56], [40, 58], [50, 55], [60, 58], [72, 56], [79, 48],
+  [78.5, 37], [70.5, 29], [59, 28.5]], OWL_P);
+const owlFace =
+  sleepyEyes(50, 44.5, 15, 3.8) +
+  shape([[44.5, 51.5, 1], [50, 49.6], [55.5, 51.5, 1], [53, 57], [50, 61, 1], [47, 57]], '#f7a83a', 'm0') +
+  `<g class="m1">${
+    shape([[42.6, 53.2, 1], [50, 50.3], [57.4, 53.2, 1], [53.2, 60.2], [50, 63.4], [46.8, 60.2]], '#f7a83a') +
+    shape([[46.5, 59.2], [50, 61.3], [53.5, 59.2], [52.8, 60.9], [50, 63.4], [47.2, 60.9]], '#e88f22') +
+    shape([[45.5, 54.2], [50, 52.8], [54.5, 54.2], [52.2, 58.5], [50, 60.4], [47.8, 58.5]], MOUTH) +
+    dab(50, 58.6, 1.6, 1.2, 0, TONGUE)}</g>`;
 
-const cloud = wrap('cloud',
-  `<circle cx="28" cy="60" r="20"/><circle cx="50" cy="45" r="27"/><circle cx="74" cy="59" r="20"/><rect x="28" y="56" width="46" height="24" rx="12"/>`,
+// A round head whose top corners rise into two tiny soft peaks, hardly more than a hint (the
+// owner's pick of three; bigger tufts read as horns).
+const owl = cut('owl',
+  [[13.5, 40], [14, 30], [16, 22.5], [20.5, 18], [27.5, 21, 1], [38, 18], [50, 16.5], [62, 17.5], [72.5, 20.5, 1],
+   [80, 17], [84.5, 21.5], [86, 30], [86.5, 40], ...owlLow],
+  OWL,
+  owlBody + owlMask + owlFace);
+
+// Cloud: four puffs, each starting at a corner, and a flat belly.
+const cloud = cut('cloud',
+  [[7.5, 70], [8.5, 60], [14, 53], [21.5, 50.5], [27.5, 52.5, 1], [24, 42], [26, 30], [34, 21.5], [45, 18], [56, 20],
+   [63.5, 26.5], [66.5, 35, 1], [74, 33], [83, 37.5], [88.5, 46], [88.5, 57.5, 1], [93, 63], [94, 71], [90, 79], [81, 83.5],
+   [64, 85], [46, 86], [29, 84.5], [15, 80.5]],
   '#e3ecff',
-  `<circle cx="42" cy="36" r="9" fill="#f4f8ff"/>
-${sleepy(40, 59)}${sleepy(60, 59)}${cheek(29, 67)}${cheek(71, 67)}
-${smile(50, 67, 4.5)}${ooh(50, 70)}`);
+  sleepyEyes(50, 64, 12.5) + cheeks(50, 72, 19.5) +
+  smile(50, 72) + hum(50, 74));
 
-const wool = Array.from({ length: 8 }, (_, k) => {
-  const a = (k * Math.PI) / 4 + 0.39;
-  return `<circle cx="${(50 + Math.cos(a) * 25).toFixed(1)}" cy="${(52 + Math.sin(a) * 25).toFixed(1)}" r="15"/>`;
-}).join('') + `<circle cx="50" cy="52" r="28"/>`;
-const sheepEye = (x, y) =>
-  `${line(`M${x - 4} ${y - 1} Q${x} ${y + 4} ${x + 4} ${y - 1}`, 2.4, '#fff', 'm0')}<g class="m1"><circle cx="${x}" cy="${y}" r="4.4" fill="#fff"/><circle cx="${x}" cy="${y + 0.4}" r="2.5" fill="#2b2238"/></g>`;
-const sheep = wrap('sheep',
-  wool,
-  '#fff6ea',
-  `<ellipse cx="25" cy="54" rx="10" ry="6" transform="rotate(24 25 54)" fill="#5d4d73"/><ellipse cx="75" cy="54" rx="10" ry="6" transform="rotate(-24 75 54)" fill="#5d4d73"/>
-<ellipse cx="50" cy="60" rx="19" ry="21" fill="#5d4d73"/>
-<circle cx="41" cy="41" r="8.5" fill="#fff6ea"/><circle cx="50" cy="38" r="9.5" fill="#fff6ea"/><circle cx="59" cy="41" r="8.5" fill="#fff6ea"/>
-${sheepEye(42.5, 59)}${sheepEye(57.5, 59)}
-<path d="M47 68 h6 l-3 3.6 z" fill="${PINK}" stroke="${PINK}" stroke-width="1.5" stroke-linejoin="round"/>
-<ellipse class="m1" cx="50" cy="75.5" rx="3" ry="3.4" fill="#2b2238"/>`);
+// Sheep: the head. A cap of wool, ears out to the sides from under it, a small muzzle.
+const sheep = cut('sheep',
+  [[21, 46, 1], [12, 46.5], [5.5, 53], [7, 61], [14, 64], [22, 60.5, 1], [22.5, 71], [28, 82], [38, 90], [50, 92.5],
+   [62, 90], [72, 82], [77.5, 71], [78, 61, 1], [86, 65.5], [93, 62], [94.5, 54], [88, 47.5], [79, 46.5, 1],
+   [85, 39], [84, 28], [76, 22.5, 1], [73, 12.5], [61, 7], [51, 11, 1], [41, 5.5], [29, 9], [25, 18, 1], [16, 23], [14.5, 36]],
+  '#dcb9a6',
+  // inner ears
+  shape([[20.5, 54.5, 1], [14.5, 50.5], [9.5, 54], [10, 59], [14.5, 60.5]], '#f4b9cd') +
+  shape([[79.5, 54.5, 1], [86, 51.5], [90.5, 55], [89.5, 60.5], [85.5, 61.5]], '#f4b9cd') +
+  // wool, with three curls on the brow
+  shape([[100, 44, 1], [100, -6, 1], [0, -6, 1], [0, 44, 1], [21, 45, 1], [26, 49.5], [33, 50], [39.5, 45, 1], [45, 49.5], [55, 49.5],
+    [60.5, 45, 1], [67, 50], [74, 49.5], [79, 45, 1]], '#fff6ea') +
+  sleepyEyes(50, 63.5, 12.5) + cheeks(50, 72.5, 18.5) +
+  muzzle(50, 83, 75) +
+  shape([[44.6, 71.6], [47, 70.3], [50, 70.6], [53, 70.3], [55.4, 71.6], [54.2, 74.5], [51.6, 77], [50, 77.4], [48.4, 77], [45.8, 74.5]], '#ee7d92'));
 
-const fox = wrap('fox',
-  `<path d="M12 48 L15 6 L45 28 Z"/><path d="M88 48 L85 6 L55 28 Z"/><path d="M10 46 Q50 22 90 46 Q86 74 50 94 Q14 74 10 46 Z"/>`,
-  '#f08a3c',
-  `<path d="M20 36 L21.5 16 L35 27 Z" fill="#5a3320"/><path d="M80 36 L78.5 16 L65 27 Z" fill="#5a3320"/>
-<path d="M10 46 Q50 22 90 46 Q86 74 50 94 Q14 74 10 46 Z" fill="#f08a3c"/>
-<path d="M10 48 Q34 58 50 94 Q16 76 10 48 Z" fill="#fff6ea"/><path d="M90 48 Q66 58 50 94 Q84 76 90 48 Z" fill="#fff6ea"/>
-<ellipse cx="50" cy="88" rx="5.5" ry="4.2" fill="${INK}"/>
-${sleepy(36, 55, 4.6)}${sleepy(64, 55, 4.6)}${cheek(24, 67, 4.6)}${cheek(76, 67, 4.6)}`);
+// Fox: the head. Big ears from corner to corner, cheek fur out to a point on each side. The
+// face is kept small and low in the head (more forehead, more cheek): white cheeks that start
+// just under the cheek points and run down to the nose, a dark nose, eyes close together.
+const fox = cut('fox',
+  [[6.5, 59, 1], [11, 49], [17.5, 40, 1], [14.5, 24], [13.5, 7, 1], [27, 14.5], [40, 25.5, 1], [50, 23], [61, 25, 1], [73, 15.5],
+   [87, 6, 1], [87.5, 23], [83.5, 39, 1], [89.5, 48], [93.5, 58, 1], [84, 70], [72, 81], [61, 89], [50, 92.5], [39, 89],
+   [28, 81], [16, 70]],
+  '#ec7f3b',
+  // inner ears: the ear's own shape, set in, with a corner at each end of the root
+  shape([[18, 14.5, 1], [26, 19.5], [33.5, 26.5, 1], [28, 31], [22, 34.5, 1], [19.2, 24.5]], '#6b3d26') +
+  shape([[82.5, 13, 1], [82, 23.5], [79.5, 33.5, 1], [73.5, 30.5], [67.5, 26, 1], [75, 18.5]], '#6b3d26') +
+  shape([[-4, 66, 1], [11, 64], [21, 62], [31, 62], [39.5, 64.5], [45.5, 69.5], [50, 75, 1], [54.5, 69.5], [60.5, 64.5], [69, 62],
+    [79, 62], [89, 64], [104, 66, 1], [104, 104, 1], [-4, 104, 1]], '#fff6ea') +
+  sleepyEyes(50, 56.5, 14, 3.3) +
+  muzzle(50, 82.5, 75.5, 0.7) +
+  shape([[44.6, 71.9], [46.95, 70.7], [50, 70.35], [53.05, 70.7], [55.4, 71.9], [54.2, 74.5], [51.75, 76.8], [50, 77.1], [48.25, 76.8], [45.8, 74.5]], INK));
+
+// What the owner picks from (options-lab.html). The first of each list is the one in use.
 
 // ---------- mats ----------
 const wavesIcon = [36, 54, 72].map((y) => `<path d="M14 ${y} q9 -11 18 0 t18 0 t18 0 t18 0"/>`).join('');
