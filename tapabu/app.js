@@ -45,7 +45,13 @@ async function randomFaces() {
 
 // ---------- Rendering ----------
 
-function mediaFrame(item) {
+// fallback: shown in place of a video that cannot play here (missing file, a codec the
+// device lacks), and as a video's thumbnail when it has no poster.
+function mediaFrame(item, { thumb = false, fallback = null } = {}) {
+  if (item.kind === 'video' && thumb) {
+    if (item.poster) return mediaFrame({ kind: 'image', src: item.poster, alt: item.alt });
+    if (fallback) return mediaFrame(fallback);
+  }
   const frame = document.createElement('div');
   frame.className = 'media-frame';
   if (item.kind === 'tile') {
@@ -64,12 +70,15 @@ function mediaFrame(item) {
     img.decoding = 'async';
     frame.append(img);
   } else if (item.kind === 'video') {
+    // Muted + inline is what lets a video start on its own on phones; startVideo() plays it.
     const video = document.createElement('video');
-    Object.assign(video, { autoplay: true, muted: true, loop: true, playsInline: true });
+    Object.assign(video, { muted: true, defaultMuted: true, loop: true, playsInline: true, disablePictureInPicture: true });
     video.setAttribute('muted', '');
     video.setAttribute('playsinline', '');
-    video.setAttribute('preload', 'metadata');
+    video.preload = 'auto';
+    if (item.alt) video.setAttribute('aria-label', item.alt);
     if (item.poster) video.poster = item.poster;
+    if (fallback?.kind === 'tile') frame.style.setProperty('--tile', fallback.bg);
     for (const [src, type] of [[item.webm, 'video/webm'], [item.mp4, 'video/mp4']]) {
       if (!src) continue;
       const source = document.createElement('source');
@@ -77,9 +86,39 @@ function mediaFrame(item) {
       source.type = type;
       video.append(source);
     }
+    // The browser tries each source in turn; an error on the last one means none will play.
+    if (fallback) video.lastElementChild?.addEventListener('error', () => frame.replaceWith(mediaFrame(fallback)));
+    // A source can load and then fail to decode (a device's video decoder refusing it): try
+    // the MP4, then the cover.
+    video.addEventListener('error', () => {
+      if (item.mp4 && !video.currentSrc.endsWith(item.mp4)) {
+        video.src = item.mp4;
+        startVideo(frame);
+      } else if (fallback) frame.replaceWith(mediaFrame(fallback));
+    });
     frame.append(video);
   }
   return frame;
+}
+
+// Start a frame's video. Without autoplay (reduced motion, Low Power Mode on iPhone, data
+// saver) it waits on its poster with play controls instead.
+function startVideo(frame) {
+  const video = frame.querySelector('video');
+  if (!video) return;
+  if (reduceMotion.matches) {
+    video.controls = true;
+    return;
+  }
+  video.play()?.catch((e) => {
+    if (e.name === 'NotAllowedError') video.controls = true;
+  });
+}
+
+// The panel shows the game's preview clip first (the card keeps the cover), then the rest.
+function panelMedia(game) {
+  if (!game.preview) return game.media;
+  return [{ kind: 'video', alt: `${game.name} being played`, ...game.preview }, ...game.media.slice(1)];
 }
 
 function ageTag(el, key) {
@@ -115,17 +154,21 @@ function buildPanel(game) {
 
   const main = el.querySelector('.panel-main');
   const thumbs = el.querySelector('.panel-thumbs');
+  const media = panelMedia(game);
+  const cover = game.media[0];
   const show = (i) => {
-    main.replaceChildren(mediaFrame(game.media[i]));
+    const frame = mediaFrame(media[i], { fallback: cover });
+    main.replaceChildren(frame);
+    startVideo(frame);
     thumbs.querySelectorAll('.thumb').forEach((t, j) => t.setAttribute('aria-current', String(i === j)));
   };
-  if (game.media.length > 1) {
-    game.media.forEach((item, i) => {
+  if (media.length > 1) {
+    media.forEach((item, i) => {
       const t = document.createElement('button');
       t.type = 'button';
       t.className = 'thumb';
-      t.setAttribute('aria-label', `Show picture ${i + 1}`);
-      t.append(mediaFrame(item));
+      t.setAttribute('aria-label', item.kind === 'video' ? 'Show video' : `Show picture ${i + 1}`);
+      t.append(mediaFrame(item, { thumb: true, fallback: cover }));
       t.addEventListener('click', () => show(i));
       thumbs.append(t);
     });
@@ -204,6 +247,7 @@ function setExpanded(id) {
 }
 
 function collapse(el) {
+  el.querySelectorAll('video').forEach((v) => v.pause());
   el.classList.remove('open');
   const done = () => el.remove();
   if (reduceMotion.matches) done();

@@ -234,6 +234,8 @@ main {
   height: 100%;
   object-fit: cover;
 }
+/* A clip of any shape shows whole, on the game's colour. */
+.media-frame > video { display: block; object-fit: contain; }
 .media-frame > img.tile-icon {
   position: absolute;
   left: 50%;

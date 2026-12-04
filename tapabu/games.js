@@ -6,6 +6,13 @@
 //   { kind: 'image', src: 'media/x.gif', alt: '...' }          png / jpg / gif
 //   { kind: 'video', webm: 'media/x.webm', mp4: 'media/x.mp4', poster: 'media/x.jpg' }
 //
+// preview (optional): a short looping clip of the game being played. It opens the detail
+// panel, beside the goals; the gallery card keeps the cover. Make all three files from one
+// screen recording with `node tools/make-preview.mjs <recording> <game id>`:
+//   preview: { webm: 'media/x-preview.webm', mp4: 'media/x-preview.mp4', poster: 'media/x-preview.jpg' }
+// Give both: phones that cannot play WebM (older iPhones) take the MP4. If neither plays,
+// the panel shows the cover instead.
+//
 // age: a key of AGES (colour-coded tag).
 //
 // versions (optional): a game that comes in several versions is still one entry. Its panel
@@ -26,6 +33,7 @@ export const GAMES = [
     age: '1-3',
     url: 'lightup/',
     tagline: 'Touch a sleepy face to light it up and make it sing.',
+    preview: { webm: 'media/light-up-preview.webm', mp4: 'media/light-up-preview.mp4', poster: 'media/light-up-preview.jpg' },
     media: [{ kind: 'tile', icon: 'media/lightup-icon.png', bg: '#c9d3ff', alt: 'Light-Up' }],
     goals: [
       { title: 'Cause and effect', text: 'every touch gets an answer.' },
@@ -42,6 +50,7 @@ export const GAMES = [
     age: '1-3',
     url: 'chimpun/',
     tagline: 'Put the wooden figures on the mats and they play a song together.',
+    preview: { webm: 'media/chimpun-preview.webm', mp4: 'media/chimpun-preview.mp4', poster: 'media/chimpun-preview.jpg' },
     media: [{ kind: 'tile', icon: 'media/chimpun-band.svg', bg: '#ffe7ad', alt: 'Chimpún' }],
     goals: [
       { title: 'Cause and effect', text: 'a figure on a mat starts to play.' },
@@ -69,6 +78,7 @@ export const GAMES = [
     age: '2-5',
     url: 'papepi/',
     tagline: 'Paint little odd creatures and build up your garden.',
+    preview: { webm: 'media/papepi-preview.webm', mp4: 'media/papepi-preview.mp4', poster: 'media/papepi-preview.jpg' },
     media: [{ kind: 'tile', icon: 'media/papepi-icon.png', bg: '#ffd6e6', alt: 'Papepi' }],
     goals: [
       { title: 'First words', text: 'creatures chat in simple syllables to copy.' },
