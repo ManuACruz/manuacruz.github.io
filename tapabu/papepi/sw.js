@@ -7,12 +7,12 @@
 //                 page whose bundle it lacks (a white screen offline). Then
 //                 hashed files the new page no longer uses are deleted.
 //   assets/       hashed names never change: cache first, no re-download.
-//   the rest      voices, sound effects, icons, manifest: served from the
+//   the rest      the baked sounds, icons, manifest: served from the
 //                 cache and refreshed in the background.
 
-const CACHE = 'papepi-v1';
+const CACHE = 'papepi-v2'; // v2: baked sounds (sounds/); the old voices/ and sfx/ go with v1
 const OURS = /^(papepi|facepaint)-/; // this game's caches, old name included (the site's other games keep theirs)
-const PRECACHE = ['./', './index.html', './manifest.webmanifest', './voices/index.json'];
+const PRECACHE = ['./', './index.html', './manifest.webmanifest'];
 const SHELL = new URL('./', self.location).href;
 
 self.addEventListener('install', (event) => {
