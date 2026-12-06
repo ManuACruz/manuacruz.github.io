@@ -30,22 +30,32 @@ export function boot(theme) {
   // The sound. The game does not make sound on the device: it plays files that were rendered
   // beforehand, one per figure and mat (js/player.js, stems/<theme>/). That keeps the work the
   // same on every device, however slow. The engine that those files are made with
-  // (js/engine.js) is only loaded with ?live, for composing, or for a theme whose files have
-  // not been rendered yet.
+  // (js/engine.js) is only loaded with ?live, for composing, or on the dev machine for a theme
+  // whose files have not been rendered yet. On the site it never stands in: if the list of
+  // files does not arrive (a flaky connection), it is asked for again until it does, and the
+  // Play button waits, rather than falling back to live synthesis, which crackles on phones.
   const here = import.meta.url, root = here.slice(0, here.lastIndexOf('/js/') + 1);
-  const bank = q.has('live') ? null : loadStems(new URL(`stems/${theme.id}/`, root), { v: version });
+  const devHost = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const STEMS_RETRY_MS = 4000;
+  let bank = null;
   let sound = null; // 'stems' or 'live', once what it needs has arrived
   let live = null;
   const timeout = (ms) => new Promise((res) => setTimeout(res, ms));
-  (bank ? bank.ready : Promise.reject())
-    // the touch sounds too, so the first tap already has its chime
-    .then(() => Promise.race([bank.want('0/shots').catch(() => {}), timeout(3000)]))
-    .then(() => { sound = 'stems'; })
-    .catch(async () => {
-      const m = await import(/* @vite-ignore */ new URL(`engine.js?v=${version}`, here).href);
-      live = { createEngine: m.createEngine, samples: theme.samples ? m.loadSamples(theme.samples) : null };
-      sound = 'live';
-    });
+  async function goLive() {
+    const m = await import(/* @vite-ignore */ new URL(`engine.js?v=${version}`, here).href);
+    live = { createEngine: m.createEngine, samples: theme.samples ? m.loadSamples(theme.samples) : null };
+    sound = 'live';
+  }
+  function loadSound() {
+    bank = loadStems(new URL(`stems/${theme.id}/`, root), { v: version });
+    bank.ready
+      // the touch sounds too, so the first tap already has its chime
+      .then(() => Promise.race([bank.want('0/shots').catch(() => {}), timeout(3000)]))
+      .then(() => { sound = 'stems'; })
+      .catch(() => (devHost ? goLive() : setTimeout(loadSound, STEMS_RETRY_MS)));
+  }
+  if (q.has('live')) goLive();
+  else loadSound();
 
   // Colours the theme changes; anything it leaves out keeps the wooden default from style.css.
   const CSS_VARS = { table: '--table', trayA: '--tray-a', trayB: '--tray-b', trayEdge: '--tray-edge', slot: '--slot', veil: '--veil', play: '--play', playDeep: '--play-d' };
@@ -577,5 +587,5 @@ export function boot(theme) {
   requestAnimationFrame(frame);
 
   // For testing from the console.
-  window.__chimpun = { theme, bank, pieces, get sound() { return sound; }, zones, tapHop, drop, checkEnd, setZone, begin, get engine() { return engine; }, get songActive() { return songActive; } };
+  window.__chimpun = { theme, get bank() { return bank; }, pieces, get sound() { return sound; }, zones, tapHop, drop, checkEnd, setZone, begin, get engine() { return engine; }, get songActive() { return songActive; } };
 }
