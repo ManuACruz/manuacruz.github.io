@@ -3,7 +3,7 @@
 // once (index, hashed bundles, audio, icons) keeps working offline.
 // Registered only from production builds (see main.js).
 
-const CACHE = 'lightup-v3';
+const CACHE = 'lightup-v4'; // v4: baked notes; the old recordings are dropped with v3
 const PRECACHE = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

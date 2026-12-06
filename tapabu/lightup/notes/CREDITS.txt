@@ -1,0 +1,5 @@
+Instrument recordings from the Versilian Community Sample Library (VCSL)
+by Versilian Studios LLC and contributors, https://github.com/sgossner/VCSL
+Released under CC0 1.0 Universal (public domain dedication).
+Trimmed, level-matched and re-encoded by scripts/build-samples.mjs.
+Baked into one finished file per note (room, tone and level included) by render-notes.html.

@@ -2,10 +2,12 @@
 // name in coloured letters that pop in one after another, and the author's line. It holds
 // for a moment and fades out to the game. A tap skips it.
 //
-// Each page has <div id="splash" class="splash" data-name="Band"></div> (class "night" for a
-// dark one) and loads this file on its own: it needs nothing from the game. The fonts ship
-// with the game (splash.css), and the name only appears once they are ready, so it never
-// flashes in a fallback font. `?nosplash` in the address skips it.
+// Each page has <div id="splash" class="splash" data-name="Band" data-version="1.0.0"></div>
+// (class "night" for a dark one) and loads this file on its own: it needs nothing from the
+// game. data-version is Chimpún's version, small at the bottom: the same on every page, and
+// raised on every release by `node shared/version.mjs chimpun`. The fonts ship with the game
+// (splash.css), and the name only appears once they are ready, so it never flashes in a
+// fallback font. `?nosplash` in the address skips it.
 
 const FONT_WAIT_MS = 1200; // show it anyway if the fonts take longer than this
 const HOLD_MS = 2400; // from the first letter to the start of the fade-out
@@ -38,6 +40,7 @@ function run() {
     big.append(s);
   });
   el.append(div('splash-over', 'Chimpún'), big, div('splash-by', 'by ManuACruz'));
+  if (el.dataset.version) el.append(div('splash-version', `v${el.dataset.version}`));
 
   let done = false;
   let timer = 0;
