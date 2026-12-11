@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta name="robots" content="noindex">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1b1838">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PequeSantos">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>PequeSantos</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="camino"></canvas>
+    <canvas id="forma"></canvas>
+
+    <div id="oracion" aria-live="polite">
+      <div id="etiqueta"></div>
+      <p id="texto"></p>
+    </div>
+
+    <div id="pista" hidden aria-hidden="true">
+      <svg viewBox="0 0 64 64"><path d="M26 6c3 0 5 2 5 5v17l2-1c3-1 5 0 6 2l1 1c3-1 5 0 6 2 3-1 6 1 6 4v12c0 8-6 14-14 14h-4c-5 0-9-2-12-6L10 44c-2-2-2-5 0-7 2-2 5-2 7 0l4 4V11c0-3 2-5 5-5z" fill="#fff8e6" stroke="#2b2350" stroke-width="3" stroke-linejoin="round"/></svg>
+    </div>
+
+    <div id="panel" hidden>
+      <div class="panel-caja">
+        <div class="emblema"></div>
+        <p class="sup"></p>
+        <h2></h2>
+        <p class="frase"></p>
+        <p class="pie"></p>
+        <button class="big"></button>
+      </div>
+    </div>
+
+    <header id="barra" hidden>
+      <button id="btn-volver" class="round" aria-label="Inicio">‹</button>
+      <div id="barra-titulo"></div>
+      <button id="btn-ajustes" class="round" aria-label="Ajustes">⚙</button>
+    </header>
+
+    <section id="inicio" class="pantalla">
+      <button id="btn-ajustes-inicio" class="round esquina" aria-label="Ajustes">⚙</button>
+      <div class="inicio-caja">
+        <div class="logo-formas" aria-hidden="true">
+          <svg viewBox="0 0 220 60"><g fill="#f2b934"><circle cx="30" cy="30" r="11"/><path d="M80 12h8v12h12v8H88v16h-8V32H68v-8h12z"/><path d="M140 10l14 20-14 20-14-20z"/><path d="M196 48c-3-3-16-11-14-20 1-7 10-8 14-2 4-6 13-5 14 2 2 9-11 17-14 20z"/></g></svg>
+        </div>
+        <h1 class="logo">Peque<span>Santos</span></h1>
+        <p id="inicio-hoy" class="sub"></p>
+        <div class="botones">
+          <button id="btn-rezar" class="big"><span>Rezar el Rosario</span> ▸</button>
+          <button id="btn-album" class="big alt">Mi álbum <small id="inicio-cuenta"></small></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="album" class="pantalla" hidden>
+      <header class="album-cab">
+        <button id="btn-album-volver" class="round" aria-label="Inicio">‹</button>
+        <h2>El Belén</h2>
+        <span class="album-cuenta"></span>
+      </header>
+      <div id="album-cuerpo"></div>
+    </section>
+
+    <section id="final" class="pantalla velo" hidden>
+      <div class="final-caja">
+        <h2>¡Has rezado el Rosario!</h2>
+        <div id="carta" class="carta"><div class="carta-in"><div class="dorso"><span>✦</span></div><div class="frente"></div></div></div>
+        <p id="final-msg"></p>
+        <div class="botones">
+          <button id="btn-final-album" class="big">Ir al álbum ▸</button>
+          <button id="btn-final-inicio" class="big alt">Inicio</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="ajustes" class="pantalla velo" hidden>
+      <div class="ajustes-caja">
+        <h2>Ajustes</h2>
+        <p class="lbl">Velocidad del texto</p>
+        <div id="opc-velocidad" class="fila"></div>
+        <p class="lbl">Efectos</p>
+        <div id="opc-efectos" class="fila"></div>
+        <button id="btn-reiniciar" class="big alt">Empezar el Rosario de nuevo</button>
+        <p class="lbl">Modo debug</p>
+        <div id="opc-debug" class="fila"></div>
+        <div id="debug" class="debug" hidden>
+          <button id="dbg-stickers" class="opc">Desbloquear todos los stickers</button>
+          <button id="dbg-decena" class="opc">Saltar decena</button>
+          <button id="dbg-rosario" class="opc">Terminar Rosario</button>
+          <button id="dbg-borrar" class="opc">Vaciar álbum</button>
+          <p id="dbg-msg" class="lbl"></p>
+        </div>
+        <button id="btn-cerrar-ajustes" class="big">Cerrar</button>
+      </div>
+    </section>
+
+    <div id="cargando" class="pantalla"><p>Cargando…</p></div>
+  </div>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('cargando').innerHTML =
+        '<p>PequeSantos necesita un servidor local.<br>Haz doble clic en <b>serve.cmd</b> y abre<br><b>http://localhost:8085</b></p>';
+    }
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
