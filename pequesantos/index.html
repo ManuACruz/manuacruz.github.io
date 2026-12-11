@@ -25,6 +25,8 @@
       <p id="texto"></p>
     </div>
 
+    <p id="ayuda-gota" hidden></p>
+
     <div id="pista" hidden aria-hidden="true">
       <svg viewBox="0 0 64 64"><path d="M26 6c3 0 5 2 5 5v17l2-1c3-1 5 0 6 2l1 1c3-1 5 0 6 2 3-1 6 1 6 4v12c0 8-6 14-14 14h-4c-5 0-9-2-12-6L10 44c-2-2-2-5 0-7 2-2 5-2 7 0l4 4V11c0-3 2-5 5-5z" fill="#fff8e6" stroke="#2b2350" stroke-width="3" stroke-linejoin="round"/></svg>
     </div>
@@ -42,7 +44,7 @@
 
     <header id="barra" hidden>
       <button id="btn-volver" class="round" aria-label="Inicio">‹</button>
-      <div id="barra-titulo"></div>
+      <div id="barra-centro"><div id="barra-titulo"></div><div id="barra-intencion"></div></div>
       <button id="btn-ajustes" class="round" aria-label="Ajustes">⚙</button>
     </header>
 
@@ -57,6 +59,7 @@
         <div class="botones">
           <button id="btn-rezar" class="big"><span>Rezar el Rosario</span> ▸</button>
           <button id="btn-album" class="big alt">Mi álbum <small id="inicio-cuenta"></small></button>
+          <button id="btn-registro" class="big alt">Mi registro <small id="inicio-rosarios"></small></button>
         </div>
       </div>
     </section>
@@ -70,11 +73,34 @@
       <div id="album-cuerpo"></div>
     </section>
 
+    <section id="intencion" class="pantalla" hidden>
+      <div class="intencion-caja">
+        <h2 id="int-titulo"></h2>
+        <p id="int-ayuda" class="sub"></p>
+        <textarea id="int-texto" maxlength="200" rows="3"></textarea>
+        <div id="int-ideas" class="ideas"></div>
+        <div class="botones">
+          <button id="btn-int-empezar" class="big">Empezar a rezar ▸</button>
+          <button id="btn-int-saltar" class="big alt">Saltar</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="registro" class="pantalla" hidden>
+      <header class="album-cab">
+        <button id="btn-registro-volver" class="round" aria-label="Inicio">‹</button>
+        <h2>Mis rosarios</h2>
+        <span></span>
+      </header>
+      <div id="registro-cuerpo"></div>
+    </section>
+
     <section id="final" class="pantalla velo" hidden>
       <div class="final-caja">
         <h2>¡Has rezado el Rosario!</h2>
         <div id="carta" class="carta"><div class="carta-in"><div class="dorso"><span>✦</span></div><div class="frente"></div></div></div>
         <p id="final-msg"></p>
+        <p id="final-int"></p>
         <div class="botones">
           <button id="btn-final-album" class="big">Ir al álbum ▸</button>
           <button id="btn-final-inicio" class="big alt">Inicio</button>
@@ -97,6 +123,7 @@
           <button id="dbg-decena" class="opc">Saltar decena</button>
           <button id="dbg-rosario" class="opc">Terminar Rosario</button>
           <button id="dbg-borrar" class="opc">Vaciar álbum</button>
+          <button id="dbg-registro" class="opc">Añadir rezos de prueba al registro</button>
           <p id="dbg-msg" class="lbl"></p>
         </div>
         <button id="btn-cerrar-ajustes" class="big">Cerrar</button>

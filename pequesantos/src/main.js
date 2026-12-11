@@ -4,9 +4,9 @@ import { construirSecuencia, misteriosDelDia, misterio, hoy, EN_LINEA, POR_DECEN
 import { Camino } from './camino.js';
 import { Liquido } from './liquido.js';
 import { Subtitulo } from './subtitulo.js';
-import { arrastrable } from './arrastre.js';
 import { emblema } from './misterios.js';
 import { Album } from './album.js';
+import { Registro } from './registro.js';
 import { STICKERS } from './belen.js';
 import { TAM } from './formas.js';
 import { tween, after, updateTweens, killTweens, clearTweens, ease, burst, ring, updateParticles, particles, lerp, clamp } from './fx.js';
@@ -36,6 +36,7 @@ const guardar = (k, v) => {
 const ajustes = Object.assign({ velocidad: 1, tranquilo: false, debug: PARAMS.has('debug') }, leer('ajustes', {}));
 if (PARAMS.has('debug')) ajustes.debug = true;
 const album = Object.assign({ ganados: [], colocados: {}, ultimoDia: null, nuevo: null }, leer('album', {}));
+const registro = Object.assign({ rosarios: [] }, leer('registro', {}));
 
 // ---------- estado ----------
 const camino = new Camino($('camino'));
@@ -48,92 +49,92 @@ try {
 }
 const sub = new Subtitulo($('texto'));
 const albumUI = new Album($('album-cuerpo'), album, () => guardar('album', album));
+const registroUI = new Registro($('registro-cuerpo'), registro);
 
 const S = {
   pantalla: 'inicio', fase: 'nada', t: 0, pausa: false,
   set: 'gozosos', seq: [], idx: 0, rezo: 0, idle: 0,
-  rosario: false, regionFija: null, W: 1, H: 1, regL: null, regR: null, reg: null,
-  panelAccion: null,
+  rosario: false, W: 1, H: 1, panelAccion: null,
+  Z: { t: 0.44, g: 0.36, s: 0.2 }, zonas: null, // peso de las tres franjas: texto, gota, huecos
+  acelera: false, scrollIdle: 0, intencion: '',
 };
-const F = { x: 0, y: 0, s: 1, a: 0, tam: 200, ox: 0, oy: 0, tx: 0, ty: 0 };
+// La gota de oración: posición, escala de animación (s), escala de su franja (z), opacidad.
+const F = { x: 0, y: 0, s: 1, z: 1, a: 0, tam: 200, ox: 0, oy: 0, tx: 0, ty: 0 };
+const pad2 = (n) => String(n).padStart(2, '0');
 
 const singular = (set) => set.slice(0, -1); // gozosos -> gozoso
 const vibrar = (ms) => {
   try { if (!ajustes.tranquilo && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); } catch {}
 };
 
-// ---------- disposición ----------
-function regiones(W, H, ros) {
-  const land = W > H * 1.15;
-  const top = 60;
-  if (!ros && !land) {
-    // móvil en vertical: frases en el tercio superior, forma debajo, camino abajo
-    const fh = clamp(H * 0.16, 100, 150);
-    const ty = Math.max(top, H * 0.12), th = H * 0.5 - ty;
-    const tam = Math.min(W * 0.64, H * 0.34);
-    return {
-      texto: { x: W * 0.05, y: ty, w: W * 0.9, h: th },
-      forma: { x: W / 2, y: Math.min(H * 0.69, H - fh - tam * 0.32), tam },
-      franja: { x: 0, y: H - fh, w: W, h: fh },
-      libre: { x: 0, y: top, w: W, h: H - fh - top },
-    };
-  }
-  if (!ros) {
-    const fh = clamp(H * 0.2, 96, 170);
-    const th = (land ? H * 0.4 : H * 0.38) - top + 30;
-    const y0 = top + th, y1 = H - fh;
-    return {
-      texto: { x: W * 0.06, y: top, w: W * 0.88, h: th },
-      forma: { x: W / 2, y: (y0 + y1) / 2, tam: Math.min((y1 - y0) * 1.45, W * 0.62) },
-      franja: { x: 0, y: H - fh, w: W, h: fh },
-      libre: { x: 0, y: top, w: W, h: H - fh - top },
-    };
-  }
-  if (land) {
-    const th = H * 0.36, y0 = top + th, disp = H - y0 - 16;
-    return {
-      texto: { x: W * 0.5, y: top, w: W * 0.46, h: th },
-      forma: { x: W * 0.73, y: y0 + disp / 2, tam: Math.min(disp * 1.4, W * 0.4) },
-      franja: { x: 12, y: top, w: W * 0.46, h: H - top - 12 },
-      libre: { x: W * 0.48, y: top, w: W * 0.52, h: H - top },
-    };
-  }
-  const th = H * 0.24, y0 = top + th, y1 = H * 0.56;
+// ---------- disposición: tres franjas verticales (texto, gota, huecos) ----------
+// Cada momento del rezo da más sitio a lo que importa: el texto mientras se reza,
+// los huecos cuando hay que colocar la gota, el camino entero al cerrar una decena.
+const TOP = 60, BOT = 6;
+const COLOCAR = ['llena', 'lista', 'arrastrando', 'volviendo', 'encajando'];
+function pesos() {
+  const f = S.fase, r = S.rosario;
+  if (f === 'fin') return [0, 0, 1];
+  if (f === 'anuncio') return [0.5, 0.22, 0.28];
+  if (f === 'decena') return [0.4, 0.18, 0.42];
+  if (f === 'circulo') return [0.26, 0.14, 0.6];
+  if (COLOCAR.includes(f)) return r ? [0.16, 0.3, 0.54] : [0.2, 0.4, 0.4];
+  if (f === 'pausa') return r ? [0.3, 0.25, 0.45] : [0.38, 0.34, 0.28];
+  return r ? [0.32, 0.26, 0.42] : [0.44, 0.36, 0.2];
+}
+
+function zonas() {
+  const W = S.W, A = S.H - TOP - BOT, Z = S.Z;
+  const hT = Z.t * A, hG = Z.g * A, hS = Z.s * A;
+  const yG = TOP + hT, yS = yG + hG;
   return {
-    texto: { x: W * 0.06, y: top, w: W * 0.88, h: th },
-    forma: { x: W / 2, y: (y0 + y1) / 2, tam: Math.min((y1 - y0) * 1.4, W * 0.5) },
-    franja: { x: 12, y: H * 0.57, w: W - 24, h: H * 0.41 },
-    libre: { x: 0, y: top, w: W, h: H * 0.56 - top },
+    texto: { x: W * 0.05, y: TOP, w: W * 0.9, h: hT },
+    gota: { x: W / 2, y: yG + hG / 2, diam: Math.max(40, Math.min(hG * 0.86, W * 0.44)) },
+    huecos: { x: 0, y: yS, w: W, h: hS },
+    libre: { x: 0, y: TOP, w: W, h: hT + hG },
   };
 }
 
-const lerpRect = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k) });
-const ponerCaja = (el, r) => Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+const cajas = new Map();
+function ponerCaja(el, r) {
+  const k = [r.x, r.y, r.w, r.h].map((v) => Math.round(v)).join(',');
+  if (cajas.get(el) === k) return;
+  cajas.set(el, k);
+  Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+}
+
+function actualizarZonas(k) {
+  const [t, g, h] = pesos();
+  const Z = S.Z;
+  Z.t = lerp(Z.t, t, k); Z.g = lerp(Z.g, g, k); Z.s = lerp(Z.s, h, k);
+  const z = (S.zonas = zonas());
+  ponerCaja($('oracion'), z.texto);
+  ponerCaja($('panel'), z.libre);
+  F.z = z.gota.diam / (F.tam * 0.565);
+  if (['rezando', 'llena', 'lista'].includes(S.fase)) {
+    F.x = z.gota.x;
+    F.y = z.gota.y;
+  }
+  camino.region = z.huecos;
+  camino.franja = S.rosario ? 1 - camino.morph : 1;
+}
 
 function aplicarLayout() {
-  const W = innerWidth, H = innerHeight;
-  S.W = W; S.H = H;
-  camino.resize(W, H);
-  S.regL = regiones(W, H, false);
-  S.regR = regiones(W, H, true);
-  S.reg = S.rosario ? S.regR : S.regL;
-  ponerCaja($('oracion'), S.reg.texto);
-  ponerCaja($('panel'), S.reg.libre);
-  F.tam = S.reg.forma.tam;
+  S.W = innerWidth; S.H = innerHeight;
+  camino.resize(S.W, S.H);
+  F.tam = Math.round(Math.min(S.W * 0.8, S.H * 0.55));
   liquido.resize(F.tam);
-  if (['rezando', 'llena', 'lista'].includes(S.fase)) {
-    F.x = S.reg.forma.x;
-    F.y = S.reg.forma.y;
-  }
-  if (S.fase === 'fin') S.regionFija = { x: 16, y: 70, w: W - 32, h: H - 90 };
-  sub.pend = 3;
+  // letra fija, pensada para la franja de texto mientras se reza
+  const A = S.H - TOP - BOT;
+  sub.fijarLetra(Math.max(16, Math.min(32, (A * 0.44 - 50) / 5.6, (S.W * 0.9) / 15)));
+  actualizarZonas(1);
 }
 addEventListener('resize', aplicarLayout);
 
 // ---------- pantallas ----------
 function irA(p) {
   S.pantalla = p;
-  for (const id of ['inicio', 'album', 'final']) $(id).hidden = id !== p;
+  for (const id of ['inicio', 'album', 'final', 'intencion', 'registro']) $(id).hidden = id !== p;
   const enRosario = p === 'rosario';
   $('barra').hidden = !enRosario;
   $('forma').style.visibility = enRosario ? 'visible' : 'hidden';
@@ -147,6 +148,7 @@ function irA(p) {
   }
   if (p === 'inicio') pintarInicio();
   if (p === 'album') albumUI.render();
+  if (p === 'registro') registroUI.render();
 }
 
 function pintarInicio() {
@@ -155,6 +157,7 @@ function pintarInicio() {
   $('inicio-hoy').textContent = UI.hoy(MISTERIOS[set].nombre);
   $('btn-rezar').querySelector('span').textContent = prog && prog.idx > 0 ? UI.continuar : UI.rezar;
   $('inicio-cuenta').textContent = `${album.ganados.length}/${STICKERS.length}`;
+  $('inicio-rosarios').textContent = registro.rosarios.length || '';
 }
 
 function progresoDeHoy() {
@@ -162,7 +165,7 @@ function progresoDeHoy() {
   return p && p.dia === hoy() ? p : null;
 }
 function guardarProgreso() {
-  guardar('progreso', { dia: hoy(), set: S.set, idx: S.idx });
+  guardar('progreso', { dia: hoy(), set: S.set, idx: S.idx, intencion: S.intencion });
 }
 
 function mostrarTexto(v) {
@@ -207,13 +210,20 @@ $('panel').querySelector('button').addEventListener('click', () => {
 });
 
 // ---------- flujo del rosario ----------
+// Al empezar un Rosario nuevo se pregunta la intención (opcional); al retomarlo, no.
 function empezarRosario() {
   const prog = progresoDeHoy();
+  if (prog) return arrancar(prog);
+  $('int-texto').value = '';
+  irA('intencion');
+}
+
+function arrancar(prog) {
+  if (prog) S.intencion = prog.intencion || '';
   S.set = prog ? prog.set : misteriosDelDia();
   S.seq = construirSecuencia();
   camino.reset(S.seq);
   S.rosario = false;
-  S.regionFija = null;
   S.idx = prog ? Math.min(prog.idx, S.seq.length - 1) : 0;
   for (let i = 0; i < S.idx; i++) camino.estado[i] = 1;
   if (S.idx >= EN_LINEA) {
@@ -223,8 +233,10 @@ function empezarRosario() {
   }
   camino.actual = S.idx;
   irA('rosario');
+  S.fase = S.idx < EN_LINEA && S.idx % POR_DECENA === 0 ? 'anuncio' : 'rezando';
   aplicarLayout();
   $('barra-titulo').textContent = MISTERIOS[S.set].nombre;
+  $('barra-intencion').textContent = S.intencion ? `${UI.rezasPor}: ${S.intencion}` : '';
   if (S.idx < EN_LINEA && S.idx % POR_DECENA === 0) anuncio(S.idx / POR_DECENA);
   else empezarOracion(S.idx);
 }
@@ -234,6 +246,7 @@ function anuncio(d) {
   camino.modo = 'foco';
   camino.actual = d * POR_DECENA;
   camino.llamar = false;
+  camino.rango = null;
   mostrarTexto(false);
   F.a = 0;
   const m = misterio(S.set, d);
@@ -255,19 +268,20 @@ function empezarOracion(i) {
   camino.llamar = false;
   camino.modo = S.rosario ? 'ver' : 'foco';
   camino.ola = null;
+  camino.rango = null;
   liquido.setForma(it.forma);
   Object.assign(liquido.u, { fill: 0, full: 0, flash: 0 });
-  const c = S.reg.forma;
   killTweens(F);
-  Object.assign(F, { x: c.x, y: c.y, tam: c.tam, s: 0.5, a: 0 });
-  liquido.resize(F.tam);
+  S.fase = 'rezando';
+  actualizarZonas(0);
+  Object.assign(F, { s: 0.5, a: 0 });
   tween(F, { s: 1, a: 1 }, 0.55, { ease: ease.backOut });
   const sup = it.decena >= 0 ? `${ORDINALES[it.decena]} misterio ${singular(S.set)}` : UI.rezosFinales;
   $('etiqueta').innerHTML = `<span class="sup">${sup}</span><span class="nom">${it.etiqueta}</span>`;
   sub.set(ORACIONES[it.tipo].texto, VEL[ajustes.velocidad] * RAPIDO);
   mostrarTexto(true);
-  sub.ajustar();
   S.rezo = -0.6;
+  S.acelera = false;
   S.fase = 'rezando';
   guardarProgreso();
 }
@@ -284,7 +298,7 @@ function llena() {
   tween(F, { s: 1.22 }, 0.16, { ease: ease.quadOut, done: () => tween(F, { s: 1 }, 0.8, { ease: ease.elasticOut }) });
   const n = ajustes.tranquilo ? 8 : 26;
   burst(F.x, F.y, n, { color: ORO, kind: 'star', speed: 460, g: 140, size: 5, life: 1, screen: true });
-  if (!ajustes.tranquilo) ring(F.x, F.y, { size: F.tam * 0.18, size1: F.tam * 0.55, color: '#ffe08a', width: 6, life: 0.7, screen: true });
+  if (!ajustes.tranquilo) ring(F.x, F.y, { size: radioGota() * 0.7, size1: radioGota() * 2, color: '#ffe08a', width: 6, life: 0.7, screen: true });
   vibrar(12);
   after(0.55, () => {
     if (S.fase !== 'llena') return;
@@ -295,40 +309,104 @@ function llena() {
 }
 
 function escalaSlot() {
-  return (TAM[S.seq[S.idx].forma] * camino.cam.s * (camino.esc[S.idx] || 1) * 2.76) / F.tam;
+  return (TAM[S.seq[S.idx].forma] * camino.cam.s * (camino.esc[S.idx] || 1) * 2.76) / (F.tam * F.z);
 }
 
-arrastrable($('forma'), {
-  puede: () => S.pantalla === 'rosario' && S.fase === 'lista' && !S.pausa,
-  inicio(x, y) {
-    S.fase = 'arrastrando';
-    killTweens(F);
-    F.ox = F.x - x;
-    F.oy = F.y - y;
-    F.tx = F.x;
-    F.ty = F.y;
-    S.idle = 0;
-  },
-  mover(x, y) {
+const radioGota = () => F.tam * F.z * F.s * 0.29;
+
+function empezarArrastre(x, y) {
+  S.fase = 'arrastrando';
+  killTweens(F);
+  F.ox = F.x - x;
+  F.oy = F.y - y;
+  F.tx = F.x;
+  F.ty = F.y;
+  S.idle = 0;
+}
+
+function soltarGota(toque) {
+  if (S.fase !== 'arrastrando') return;
+  const sl = camino.slot(S.idx);
+  const d = Math.hypot(F.x - sl.x, F.y - sl.y);
+  if (toque || d < Math.max(80, radioGota() * 1.4)) return encajar();
+  S.fase = 'volviendo';
+  const g = S.zonas.gota;
+  tween(F, { x: g.x, y: g.y, s: 1 }, 0.5, {
+    ease: ease.backOut,
+    done: () => {
+      S.fase = 'lista';
+      S.idle = 0;
+    },
+  });
+}
+
+// ---------- entrada: un solo puntero sobre la pantalla del rezo ----------
+// Mantener la gota mientras se reza acelera la oración; con la gota llena, se arrastra a su hueco;
+// sobre la franja de huecos, arrastrar en horizontal desplaza el camino para ver cómo vas.
+const lienzo = $('camino');
+const P = { id: null, modo: null, x0: 0, y0: 0, lx: 0, t0: 0, movido: false };
+lienzo.addEventListener('pointerdown', (e) => {
+  if (P.id !== null || S.pantalla !== 'rosario' || S.pausa || !S.zonas) return;
+  const x = e.clientX, y = e.clientY;
+  const enGota = F.a > 0.5 && Math.hypot(x - F.x, y - F.y) < Math.max(48, radioGota() * 1.3);
+  let modo = null;
+  if (enGota && S.fase === 'rezando') {
+    modo = 'acelerar';
+    S.acelera = true;
+  } else if (enGota && S.fase === 'lista') {
+    modo = 'gota';
+    empezarArrastre(x, y);
+  } else if (y >= S.zonas.huecos.y - 16 && camino.modo === 'foco' && !S.rosario) {
+    modo = 'scroll';
+    camino.agarrado = true;
+  }
+  if (!modo) return;
+  Object.assign(P, { id: e.pointerId, modo, x0: x, y0: y, lx: x, t0: performance.now(), movido: false });
+  try { lienzo.setPointerCapture(e.pointerId); } catch {}
+  e.preventDefault();
+});
+lienzo.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== P.id) return;
+  const x = e.clientX, y = e.clientY;
+  if (!P.movido && Math.hypot(x - P.x0, y - P.y0) > 10) P.movido = true;
+  if (P.modo === 'gota' && S.fase === 'arrastrando') {
     F.tx = x + F.ox;
     F.ty = y + F.oy;
-  },
-  soltar(x, y, toque) {
-    if (S.fase !== 'arrastrando') return;
-    const sl = camino.slot(S.idx);
-    const d = Math.hypot(F.x - sl.x, F.y - sl.y);
-    if (toque || d < Math.max(80, F.tam * 0.4)) return encajar();
-    S.fase = 'volviendo';
-    const c = S.reg.forma;
-    tween(F, { x: c.x, y: c.y, s: 1 }, 0.5, {
-      ease: ease.backOut,
-      done: () => {
-        S.fase = 'lista';
-        S.idle = 0;
-      },
-    });
-  },
+  } else if (P.modo === 'scroll') {
+    camino.scroll -= (x - P.lx) / camino.cam.s;
+    S.scrollIdle = 0;
+  }
+  P.lx = x;
 });
+function finPuntero(e) {
+  if (e.pointerId !== P.id) return;
+  const toque = !P.movido && performance.now() - P.t0 < 450;
+  const modo = P.modo;
+  P.id = null;
+  P.modo = null;
+  if (modo === 'acelerar') S.acelera = false;
+  else if (modo === 'gota') soltarGota(toque);
+  else if (modo === 'scroll') {
+    camino.agarrado = false;
+    S.scrollIdle = 0;
+    if (toque && S.fase === 'lista') {
+      const sl = camino.slot(S.idx);
+      if (Math.hypot(e.clientX - sl.x, e.clientY - sl.y) < 60) encajar();
+    }
+  }
+}
+lienzo.addEventListener('pointerup', finPuntero);
+lienzo.addEventListener('pointercancel', finPuntero);
+lienzo.addEventListener(
+  'wheel',
+  (e) => {
+    if (S.pantalla !== 'rosario' || camino.modo !== 'foco' || S.rosario) return;
+    camino.scroll += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / camino.cam.s;
+    S.scrollIdle = 0;
+    e.preventDefault();
+  },
+  { passive: false },
+);
 
 function encajar() {
   S.fase = 'encajando';
@@ -370,6 +448,7 @@ function finDecena(d) {
   camino.modo = 'ver';
   camino.actual = -1;
   camino.ola = { t0: S.t + 0.55, a: d * POR_DECENA, b: d * POR_DECENA + POR_DECENA - 1 };
+  camino.rango = [camino.ola.a, camino.ola.b];
   const m = misterio(S.set, d);
   after(1.5, () => {
     if (S.fase !== 'decena') return;
@@ -389,6 +468,7 @@ function formarRosario() {
   camino.modo = 'ver';
   camino.actual = -1;
   camino.ola = null;
+  camino.rango = null;
   S.rosario = true;
   aplicarLayout();
   tween(camino, { morph: 1 }, 3.6, {
@@ -413,9 +493,11 @@ function finRosario() {
   S.fase = 'fin';
   camino.modo = 'ver';
   camino.actual = -1;
-  S.regionFija = { x: 16, y: 70, w: S.W - 32, h: S.H - 90 };
   camino.ola = { t0: S.t + 0.6, a: 0, b: S.seq.length - 1 };
   guardar('progreso', null);
+  const ahora = new Date();
+  registro.rosarios.push({ fecha: hoy(ahora), hora: `${pad2(ahora.getHours())}:${pad2(ahora.getMinutes())}`, set: S.set, intencion: S.intencion || '' });
+  guardar('registro', registro);
   const premio = darStickerHoy();
   for (let k = 0; k < (ajustes.tranquilo ? 1 : 3); k++) {
     after(0.8 + k * 0.5, () => burst(S.W / 2, S.H * 0.45, 30, { color: ORO, kind: 'star', speed: 520, g: 160, size: 5, life: 1.3, screen: true }));
@@ -438,6 +520,7 @@ function darStickerHoy() {
 
 function mostrarFinal(premio) {
   irA('final');
+  S.fase = 'fin';
   camino.visible = 1; // el rosario dorado sigue detrás
   const carta = $('carta');
   carta.classList.remove('gira');
@@ -446,6 +529,7 @@ function mostrarFinal(premio) {
     carta.querySelector('.frente').innerHTML = `<div class="sticker">${premio.s.svg}</div><b>${premio.s.nombre}</b>`;
     setTimeout(() => carta.classList.add('gira'), 900);
   }
+  $('final-int').textContent = S.intencion ? UI.hasRezadoPor(S.intencion) : '';
   $('final-msg').textContent = premio.tipo === 'nuevo' ? UI.stickerNuevo : premio.tipo === 'ya' ? UI.stickerYa : UI.albumCompleto;
 }
 
@@ -453,7 +537,7 @@ function mostrarFinal(premio) {
 function logica(dt) {
   if (S.pantalla !== 'rosario') return;
   if (S.fase === 'rezando') {
-    S.rezo += dt;
+    S.rezo += dt * (S.acelera ? 3.5 : 1);
     sub.render(S.rezo);
     liquido.u.fill = clamp(S.rezo / sub.total, 0, 1);
     if (S.rezo >= sub.total) llena();
@@ -464,7 +548,7 @@ function logica(dt) {
     F.x = lerp(F.x, F.tx, k);
     F.y = lerp(F.y, F.ty, k);
     const sl = camino.slot(S.idx);
-    const cerca = clamp(1 - Math.hypot(F.x - sl.x, F.y - sl.y) / (F.tam * 1.3), 0, 1);
+    const cerca = clamp(1 - Math.hypot(F.x - sl.x, F.y - sl.y) / (radioGota() * 4), 0, 1);
     F.s = lerp(1, Math.max(escalaSlot(), 0.35), cerca * 0.7);
   }
 }
@@ -474,20 +558,23 @@ function paso(dt) {
   updateTweens(dt);
   updateParticles(dt);
   logica(dt);
-  if (S.regL) {
-    camino.region = S.regionFija || lerpRect(S.regL.franja, S.regR.franja, S.rosario ? camino.morph : 0);
-    camino.franja = S.rosario ? 1 - camino.morph : 1;
+  if (S.zonas) actualizarZonas(1 - Math.exp(-dt * 3.5));
+  // el camino desplazado a mano vuelve solo a la oración actual
+  if (!camino.agarrado && camino.scroll !== 0) {
+    S.scrollIdle += dt;
+    if (S.scrollIdle > (S.fase === 'lista' ? 1 : 2.5)) camino.scroll = 0;
   }
   camino.update(dt);
   liquido.u.time += dt;
-  liquido.u.calm = ajustes.tranquilo ? 1 : 0;
+  liquido.u.calm = S.acelera ? -1.2 : ajustes.tranquilo ? 1 : 0;
 }
 
 function dibujar() {
   camino.draw(S.t, ajustes.tranquilo);
   sub.tick();
   const fe = $('forma');
-  let s = F.s, y = F.y;
+  let s = F.s * F.z, y = F.y;
+  if (S.acelera && S.fase === 'rezando') s *= 0.94 + 0.02 * Math.sin(S.t * 30);
   if (S.fase === 'lista') {
     s *= 1 + 0.035 * Math.sin(S.t * 4);
     y += Math.sin(S.t * 2.6) * 4;
@@ -496,6 +583,15 @@ function dibujar() {
   fe.style.opacity = F.a;
   fe.style.cursor = S.fase === 'lista' ? 'grab' : S.fase === 'arrastrando' ? 'grabbing' : 'default';
   if (F.a > 0.01 && S.pantalla === 'rosario') liquido.draw();
+
+  // ayuda: mantener la gota acelera (en las primeras oraciones)
+  const ay = $('ayuda-gota');
+  const verAyuda = S.pantalla === 'rosario' && S.fase === 'rezando' && S.idx < 3 && !S.acelera && S.rezo > 1.2;
+  ay.hidden = !verAyuda;
+  if (verAyuda) {
+    ay.textContent = UI.mantener;
+    ay.style.transform = `translate(-50%, ${Math.min(F.y + radioGota() + 14, S.zonas.huecos.y - 24).toFixed(0)}px)`;
+  }
 
   // mano-pista: va de la forma a su hueco si el niño no hace nada
   const pista = $('pista');
@@ -573,6 +669,16 @@ $('dbg-borrar').onclick = () => {
   albumUI.render();
   $('dbg-msg').textContent = 'Álbum vacío.';
 };
+$('dbg-registro').onclick = () => {
+  const sets = Object.keys(MISTERIOS), ints = ['', 'Por mi familia', 'Por la paz', 'Por el abuelo'];
+  for (let k = 0; k < 10; k++) {
+    const d = new Date(Date.now() - Math.floor(Math.random() * 45) * 86400000);
+    registro.rosarios.push({ fecha: hoy(d), hora: `${pad2(17 + (k % 4))}:${pad2((k * 7) % 60)}`, set: sets[k % 4], intencion: ints[k % 4] });
+  }
+  registro.rosarios.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+  guardar('registro', registro);
+  $('dbg-msg').textContent = 'Añadidos 10 rezos de prueba.';
+};
 $('dbg-decena').onclick = () => {
   cerrarAjustes();
   PS.saltarDecena();
@@ -592,6 +698,26 @@ $('btn-reiniciar').onclick = () => {
 // ---------- botones ----------
 $('btn-rezar').onclick = empezarRosario;
 $('btn-album').onclick = () => irA('album');
+$('btn-registro').onclick = () => irA('registro');
+$('btn-registro-volver').onclick = () => irA('inicio');
+$('btn-int-empezar').onclick = () => {
+  S.intencion = $('int-texto').value.trim().slice(0, 200);
+  arrancar(null);
+};
+$('btn-int-saltar').onclick = () => {
+  S.intencion = '';
+  arrancar(null);
+};
+$('int-titulo').textContent = UI.intencionTitulo;
+$('int-ayuda').textContent = UI.intencionAyuda;
+$('int-texto').placeholder = UI.intencionHueco;
+for (const idea of UI.intencionIdeas) {
+  const b = document.createElement('button');
+  b.className = 'opc';
+  b.textContent = idea;
+  b.onclick = () => ($('int-texto').value = idea);
+  $('int-ideas').appendChild(b);
+}
 $('btn-volver').onclick = () => irA('inicio');
 $('btn-album-volver').onclick = () => irA('inicio');
 $('btn-final-album').onclick = () => irA('album');
@@ -615,7 +741,7 @@ function completar() {
 }
 
 window.PS = {
-  S, F, camino, liquido, album, ajustes,
+  S, F, camino, liquido, album, ajustes, registro,
   get fase() { return S.fase; },
   get idx() { return S.idx; },
   pausa(v = !S.pausa) { S.pausa = v; return S.pausa; },
@@ -625,7 +751,11 @@ window.PS = {
     dibujar();
     return S.fase;
   },
-  rezar: empezarRosario,
+  rezar(intencion = '') {
+    if (progresoDeHoy()) return arrancar(progresoDeHoy());
+    S.intencion = intencion;
+    arrancar(null);
+  },
   completar,
   saltarDecena() {
     if (S.pantalla !== 'rosario' || S.idx >= EN_LINEA) return S.fase;

@@ -87,28 +87,28 @@ export class Subtitulo {
     }
   }
 
-  // Desplaza la cinta para que la frase actual quede a una altura fija de la caja.
+  // Desplaza la cinta para que la frase actual quede a una altura fija de la caja (top: 56% en el CSS),
+  // así la caja puede crecer o encoger sin recalcular nada.
   colocar() {
     const L = this.lineas;
     if (!L.length || !this.cinta) return;
-    const fin = this.actual >= L.length;
     const i = Math.min(Math.max(0, this.actual), L.length - 1);
     const l = L[i].el;
-    const ancla = this.el.clientHeight * (fin ? 0.5 : 0.56);
-    const centro = l.offsetTop + l.offsetHeight / 2;
-    this.cinta.style.transform = `translateY(${(ancla - centro).toFixed(1)}px)`;
+    this.cinta.style.transform = `translateY(${(-(l.offsetTop + l.offsetHeight / 2)).toFixed(1)}px)`;
   }
 
   completo() {
     this.render(this.total + 1);
   }
 
-  // Tamaño de letra según la caja: unas cinco frases de alto, sin pasar de 34 px.
+  // La letra no cambia con la caja (que crece y encoge según el momento): la fija main.js al maquetar.
+  fijarLetra(fs) {
+    this.fs = fs;
+    this.ajustar();
+    this.pend = 2;
+  }
+
   ajustar() {
-    const caja = this.el;
-    const h = caja.clientHeight, w = caja.clientWidth;
-    if (!h || !w) return;
-    const fs = Math.max(16, Math.min(32, h / 6.4, w / 15));
-    caja.style.fontSize = fs.toFixed(1) + 'px';
+    if (this.fs) this.el.style.fontSize = this.fs.toFixed(1) + 'px';
   }
 }

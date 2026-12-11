@@ -43,6 +43,9 @@ export class Camino {
     this.franja = 1; // opacidad de la banda inferior
     this.visible = 1;
     this.primerCuadro = true;
+    this.rango = null; // [a, b]: cuentas a encuadrar en modo 'ver' si la línea entera no cabe
+    this.scroll = 0; // desplazamiento manual del camino (en cuentas), para ver cómo vas
+    this.agarrado = false;
   }
 
   resize(W, H) {
@@ -90,10 +93,9 @@ export class Camino {
     return this.aPantalla(this.pos(i));
   }
 
-  caja() {
+  caja(a = 0, b = (this.colgante > 0 ? this.seq.length : EN_LINEA) - 1) {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    const n = this.colgante > 0 ? this.seq.length : EN_LINEA;
-    for (let i = 0; i < n; i++) {
+    for (let i = a; i <= b; i++) {
       const p = this.pos(i);
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
     }
@@ -103,11 +105,18 @@ export class Camino {
   objetivo() {
     const R = this.region;
     if (this.modo === 'foco') {
-      const p = this.pos(this.actual);
-      return { x: p.x, y: p.y, s: clamp(Math.min(R.w * 0.17, R.h * 0.62), 40, 96), ax: R.x + R.w / 2, ay: R.y + R.h / 2 };
+      const p = this.pos(Math.max(0, this.actual));
+      const x0 = this.pos(0).x, x1 = this.pos(EN_LINEA - 1).x;
+      this.scroll = clamp(this.scroll, x0 - p.x, x1 - p.x);
+      return { x: p.x + this.scroll, y: p.y, s: clamp(Math.min(R.w * 0.17, R.h * 0.5), 40, 96), ax: R.x + R.w / 2, ay: R.y + R.h / 2 };
     }
-    const b = this.caja();
-    const s = Math.min(R.w / (b.x1 - b.x0), R.h / (b.y1 - b.y0), 72);
+    let b = this.caja();
+    let s = Math.min(R.w / (b.x1 - b.x0), R.h / (b.y1 - b.y0), 72);
+    // en pantallas estrechas la línea entera queda diminuta: se encuadra la decena que importa
+    if (this.rango && this.morph < 0.01 && s < 20) {
+      b = this.caja(Math.max(0, this.rango[0] - 2), Math.min(EN_LINEA - 1, this.rango[1] + 2));
+      s = Math.min(R.w / (b.x1 - b.x0), R.h / (b.y1 - b.y0), 72);
+    }
     return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, s, ax: R.x + R.w / 2, ay: R.y + R.h / 2 };
   }
 
@@ -116,7 +125,7 @@ export class Camino {
     const k = this.primerCuadro ? 1 : 1 - Math.exp(-dt * 4.5);
     this.primerCuadro = false;
     const c = this.cam;
-    c.x = lerp(c.x, o.x, k); c.y = lerp(c.y, o.y, k); c.s = lerp(c.s, o.s, k);
+    c.x = lerp(c.x, o.x, this.agarrado ? 1 : k); c.y = lerp(c.y, o.y, k); c.s = lerp(c.s, o.s, k);
     c.ax = lerp(c.ax, o.ax, k); c.ay = lerp(c.ay, o.ay, k);
   }
 
@@ -197,6 +206,33 @@ export class Camino {
       this.cuenta(ctx, med.x, med.y, s * 0.22, 'circulo', 1, 0, t, tranquilo);
     }
     ctx.globalAlpha = this.visible;
+
+    // separadores entre decenas y número de cada decena
+    ctx.strokeStyle = 'rgba(255,224,138,0.55)';
+    ctx.lineWidth = Math.max(1.5, s * 0.05);
+    for (let d = 1; d < 5; d++) {
+      const a = pts[d * POR_DECENA - 1], b = pts[d * POR_DECENA];
+      const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+      const nx = -dy / l, ny = dx / l, L = s * 0.42;
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      ctx.beginPath();
+      ctx.moveTo(mx - nx * L, my - ny * L);
+      ctx.lineTo(mx + nx * L, my + ny * L);
+      ctx.stroke();
+    }
+    if (this.morph < 0.15 && s > 30) {
+      ctx.globalAlpha = this.visible * (1 - this.morph / 0.15);
+      ctx.font = `700 ${Math.round(s * 0.26)}px ui-rounded, "Segoe UI", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let d = 0; d < 5; d++) {
+        const a = pts[d * POR_DECENA];
+        const hecha = this.estado[d * POR_DECENA + POR_DECENA - 1];
+        ctx.fillStyle = hecha ? 'rgba(255,214,110,0.85)' : 'rgba(200,192,235,0.55)';
+        ctx.fillText(`${d + 1}ª decena`, a.x, a.y - s * 0.8);
+      }
+      ctx.globalAlpha = this.visible;
+    }
 
     // cuentas
     for (let i = 0; i < n; i++) {

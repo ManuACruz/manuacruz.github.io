@@ -1,7 +1,7 @@
 // Comprobación rápida: node tools/check.mjs
 // Secuencia del rosario, textos, misterios, emblemas y stickers completos.
 import { construirSecuencia, misteriosDelDia, tiempos, EN_LINEA } from '../src/rosario.js';
-import { ORACIONES, MISTERIOS, FINALES } from '../src/textos.js';
+import { UI, ORACIONES, MISTERIOS, FINALES } from '../src/textos.js';
 import { NUM_EMBLEMAS, emblema } from '../src/misterios.js';
 import { STICKERS, fondoBelen } from '../src/belen.js';
 
@@ -35,6 +35,9 @@ console.log(`       Rosario entero: ${(total / 60).toFixed(1)} min de lectura`);
 ok(STICKERS.length === 13 && new Set(STICKERS.map((s) => s.id)).size === 13, '13 stickers con id único');
 ok(STICKERS.every((s) => s.svg.startsWith('<svg') && s.svg.includes('</svg>') && !s.svg.includes('PIEL')), 'stickers con SVG válido');
 ok(fondoBelen().includes('</svg>'), 'fondo del Belén');
+
+ok(UI.meses.length === 12 && UI.diasSemana.length === 7, 'registro: meses y días de la semana');
+ok(UI.intencionIdeas.length >= 3 && typeof UI.hasRezadoPor('x') === 'string', 'intención: ideas y textos');
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\nTodo bien.');
 process.exit(fallos ? 1 : 0);
