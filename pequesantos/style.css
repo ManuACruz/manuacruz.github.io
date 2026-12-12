@@ -197,7 +197,10 @@ button { font-family: inherit; }
 .dia { aspect-ratio: 1; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.04); color: var(--crema); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; padding: 0; }
 .dia.vacio { background: none; }
 .dia b { font-size: 15px; font-weight: 600; }
-.dia i { font-style: normal; font-size: 9px; letter-spacing: 1px; color: var(--oro); line-height: 1; }
+.dia i { font-style: normal; font-size: 9px; color: var(--oro); line-height: 1; }
+.dia .vela { width: 9px; height: 12px; }
+.dia { position: relative; }
+.dia i { position: absolute; right: 3px; bottom: 3px; }
 .dia.rezado { background: rgba(242, 185, 52, 0.18); box-shadow: inset 0 0 0 1.5px rgba(255, 224, 138, 0.5); }
 .dia.hoy b { color: var(--oro-claro); text-decoration: underline; }
 .dia.sel { box-shadow: inset 0 0 0 2.5px var(--oro); }
@@ -209,3 +212,39 @@ button { font-family: inherit; }
 .reg-detalle li.nada { opacity: 0.6; background: none; }
 
 .panel-botones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+
+/* ---------- medallones de los misterios ---------- */
+#medallones { position: absolute; left: 50%; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; pointer-events: none; transition: opacity 0.4s; }
+#medallones.tenue { opacity: 0.4; }
+#medallones.fuera { opacity: 0; }
+.medallon { position: relative; width: 28px; height: 28px; transition: width 0.4s, height 0.4s, filter 0.4s; }
+.medallon svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.medallon.pend { filter: grayscale(1) opacity(0.55); }
+.medallon.actual { width: 50px; height: 50px; filter: drop-shadow(0 0 8px rgba(255, 215, 120, 0.7)); }
+.medallon .tapa path { fill: #8f88bd; stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; transition: opacity 0.6s; }
+.medallon .tapa path.visto { opacity: 0; }
+
+/* ---------- inicio: velas de la semana y sticker de hoy ---------- */
+.velas { display: flex; gap: 10px; justify-content: center; }
+.velas div { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; opacity: 0.75; }
+.velas div.hoy { opacity: 1; font-weight: 700; color: var(--oro-claro); }
+.velas .vela { width: 20px; height: 27px; }
+.vela.on { filter: drop-shadow(0 0 5px rgba(255, 200, 80, 0.8)); }
+.premio { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; border-radius: 16px; background: rgba(255, 255, 255, 0.07); font-size: 14px; }
+.premio-img { width: 46px; height: 46px; }
+.premio-img svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.premio.silueta .premio-img { filter: brightness(0) invert(1) opacity(0.3); }
+
+/* ---------- registro: intenciones y estilos de cuentas ---------- */
+.reg-seccion h4 { margin: 4px 0 6px; color: var(--oro-claro); font-weight: 600; }
+.reg-ints { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.reg-ints li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+.reg-ints b { color: var(--oro-claro); white-space: nowrap; font-weight: 600; }
+.reg-nota { margin: 0 0 8px; font-size: 13px; opacity: 0.7; }
+.reg-estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.estilo { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.06); color: var(--crema); font: inherit; font-size: 12px; text-align: center; cursor: pointer; }
+.estilo.on { box-shadow: inset 0 0 0 2.5px var(--oro); }
+.estilo.bloq { opacity: 0.45; cursor: default; }
+.estilo .bola { width: 30px; height: 30px; border-radius: 50%; }
+.estilo small { opacity: 0.8; font-size: 10px; }
+.ideas .opc small { opacity: 0.7; margin-left: 4px; }

@@ -2,6 +2,8 @@
 // Secuencia del rosario, textos, misterios, emblemas y stickers completos.
 import { construirSecuencia, misteriosDelDia, tiempos, EN_LINEA, INICIO, POR_DECENA } from '../src/rosario.js';
 import { FORMA_ID, TAM } from '../src/formas.js';
+import { ESTILOS } from '../src/cuentas.js';
+import { intenciones, semana } from '../src/registro.js';
 import { UI, ORACIONES, MISTERIOS } from '../src/textos.js';
 import { NUM_EMBLEMAS, emblema } from '../src/misterios.js';
 import { STICKERS, fondoBelen } from '../src/belen.js';
@@ -44,6 +46,17 @@ ok(fondoBelen().includes('</svg>'), 'fondo del Belén');
 
 ok(UI.meses.length === 12 && UI.diasSemana.length === 7, 'registro: meses y días de la semana');
 ok(UI.intencionIdeas.length >= 3 && typeof UI.hasRezadoPor('x') === 'string', 'intención: ideas y textos');
+
+ok(ESTILOS.every((e, i) => e.colores.length === 4 && (i === 0 ? e.desde === 0 : e.desde > ESTILOS[i - 1].desde)), 'estilos de cuentas con umbrales crecientes');
+const prueba = { rosarios: [
+  { fecha: '2026-12-01', hora: '18:00', set: 'gozosos', intencion: 'Por la abuela' },
+  { fecha: '2026-12-02', hora: '18:00', set: 'gozosos', intencion: ' por la abuela ' },
+  { fecha: '2026-12-02', hora: '19:00', set: 'gozosos', intencion: '' },
+  { fecha: '2026-12-03', hora: '18:00', set: 'gozosos', intencion: 'Por la paz' },
+] };
+const ints = intenciones(prueba);
+ok(ints.length === 2 && ints[0].texto === 'Por la paz' && ints[1].veces === 2, 'intenciones agrupadas y por fecha');
+ok(semana(prueba, new Date(2026, 11, 3)).filter((d) => d.rezado).length === 3, 'velas de la semana');
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\nTodo bien.');
 process.exit(fallos ? 1 : 0);

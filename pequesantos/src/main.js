@@ -6,7 +6,8 @@ import { Liquido } from './liquido.js';
 import { Subtitulo } from './subtitulo.js';
 import { emblema } from './misterios.js';
 import { Album } from './album.js';
-import { Registro } from './registro.js';
+import { Registro, vela, semana, intenciones } from './registro.js';
+import { estilo } from './cuentas.js';
 import { STICKERS } from './belen.js';
 import { TAM } from './formas.js';
 import { tween, after, updateTweens, killTweens, clearTweens, ease, burst, ring, updateParticles, particles, lerp, clamp } from './fx.js';
@@ -49,7 +50,12 @@ try {
 }
 const sub = new Subtitulo($('texto'));
 const albumUI = new Album($('album-cuerpo'), album, () => guardar('album', album));
-const registroUI = new Registro($('registro-cuerpo'), registro);
+const aplicarCuentas = () => (camino.colores = estilo(ajustes.cuentas).colores);
+const registroUI = new Registro($('registro-cuerpo'), registro, ajustes, () => {
+  guardar('ajustes', ajustes);
+  aplicarCuentas();
+});
+aplicarCuentas();
 
 const S = {
   pantalla: 'inicio', fase: 'nada', t: 0, pausa: false,
@@ -70,7 +76,7 @@ const vibrar = (ms) => {
 // ---------- disposición: tres franjas verticales (texto, gota, huecos) ----------
 // Cada momento del rezo da más sitio a lo que importa: el texto mientras se reza,
 // los huecos cuando hay que colocar la gota, el camino entero al cerrar una decena.
-const TOP = 60, BOT = 6;
+const TOP = 60, BOT = 6, MED = 54;
 const COLOCAR = ['llena', 'lista', 'arrastrando', 'volviendo', 'encajando'];
 // Los rezos iniciales y finales usan las mismas franjas que las decenas; solo cambian al formar
 // el círculo y al final, cuando lo que importa es ver el rosario entero.
@@ -89,9 +95,11 @@ function zonas() {
   const W = S.W, A = S.H - TOP - BOT, Z = S.Z;
   const hT = Z.t * A, hG = Z.g * A, hS = Z.s * A;
   const yG = TOP + hT, yS = yG + hG;
+  const hM = MED; // fila de medallones, al pie de la franja de la gota
   return {
     texto: { x: W * 0.05, y: TOP, w: W * 0.9, h: hT },
-    gota: { x: W / 2, y: yG + hG / 2, diam: Math.max(40, Math.min(hG * 0.86, W * 0.44)) },
+    gota: { x: W / 2, y: yG + (hG - hM) / 2, diam: Math.max(40, Math.min((hG - hM) * 0.9, W * 0.44)) },
+    medallones: yS - hM - 2,
     huecos: { x: 0, y: yS, w: W, h: hS },
     libre: { x: 0, y: TOP, w: W, h: hT + hG },
   };
@@ -160,6 +168,53 @@ function pintarInicio() {
   $('btn-rezar').querySelector('span').textContent = prog && prog.idx > 0 ? UI.continuar : UI.rezar;
   $('inicio-cuenta').textContent = `${album.ganados.length}/${STICKERS.length}`;
   $('inicio-rosarios').textContent = registro.rosarios.length || '';
+  // una vela por cada día rezado de esta semana (sin rachas: un día sin rezar no rompe nada)
+  $('inicio-velas').innerHTML = semana(registro)
+    .map((d) => `<div class="${d.esHoy ? 'hoy' : ''}">${vela(d.rezado)}<span>${d.letra}</span></div>`)
+    .join('');
+  // el sticker de hoy: en silueta si aún no se ha ganado
+  const premio = $('inicio-premio');
+  const ganadoHoy = album.ultimoDia === hoy();
+  const st = ganadoHoy ? STICKERS.find((x) => x.id === album.ganados[album.ganados.length - 1]) : STICKERS.find((x) => !album.ganados.includes(x.id));
+  premio.hidden = !st;
+  if (st) {
+    premio.classList.toggle('silueta', !ganadoHoy);
+    premio.querySelector('.premio-img').innerHTML = st.svg;
+    premio.querySelector('span').textContent = ganadoHoy ? UI.premioYa(st.nombre) : UI.premioHoy;
+  }
+}
+
+// ---------- medallones: los cinco misterios, que se van pintando con cada Ave María ----------
+function pintarMedallones() {
+  const gajo = (k) => {
+    const p = (a) => `${(50 + 46 * Math.cos(a)).toFixed(2)},${(50 + 46 * Math.sin(a)).toFixed(2)}`;
+    const a0 = -Math.PI / 2 + (k * Math.PI) / 5, a1 = a0 + Math.PI / 5;
+    return `<path d="M50,50 L${p(a0)} A46,46 0 0 1 ${p(a1)} Z"/>`;
+  };
+  const tapa = `<svg class="tapa" viewBox="0 0 100 100">${Array.from({ length: 10 }, (_, k) => gajo(k)).join('')}</svg>`;
+  $('medallones').innerHTML = [0, 1, 2, 3, 4].map((d) => `<div class="medallon">${emblema(S.set, d)}${tapa}</div>`).join('');
+  S.gajos = [-1, -1, -1, -1, -1];
+}
+
+// Estado de cada medallón según S.idx. Devuelve el gajo recién descubierto de la decena actual, si lo hay.
+function actualizarMedallones(destello) {
+  const els = $('medallones').children;
+  if (!els.length) return;
+  const it = S.seq[Math.min(S.idx, S.seq.length - 1)];
+  const dActual = it.zona === 'decena' ? it.decena : -1;
+  for (let d = 0; d < 5; d++) {
+    const base = inicioDecena(d);
+    const n = clamp(S.idx - base - 1, 0, 10); // Ave Marías ya colocadas en esta decena
+    const hecha = S.idx >= base + POR_DECENA;
+    els[d].className = 'medallon' + (hecha ? ' hecha' : d === dActual ? ' actual' : ' pend');
+    const gajos = els[d].querySelectorAll('.tapa path');
+    gajos.forEach((g, k) => g.classList.toggle('visto', hecha || k < n));
+    if (destello && d === dActual && n > S.gajos[d] && n > 0 && !ajustes.tranquilo) {
+      const r = els[d].getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2, 7, { color: ORO, kind: 'star', speed: 120, g: 60, size: 3, life: 0.6, screen: true });
+    }
+    S.gajos[d] = n;
+  }
 }
 
 function progresoDeHoy() {
@@ -223,6 +278,7 @@ function empezarRosario() {
   const prog = progresoDeHoy();
   if (prog) return arrancar(prog);
   $('int-texto').value = '';
+  pintarIdeas();
   irA('intencion');
 }
 
@@ -259,6 +315,8 @@ function arrancar(prog) {
   const it = S.seq[S.idx];
   S.fase = it.zona === 'decena' && it.enDecena === 0 ? 'anuncio' : 'rezando';
   aplicarLayout();
+  pintarMedallones();
+  actualizarMedallones(false);
   $('barra-titulo').textContent = MISTERIOS[S.set].nombre;
   $('barra-intencion').textContent = S.intencion ? `${UI.rezasPor}: ${S.intencion}` : '';
   if (S.fase === 'anuncio') anuncio(it.decena);
@@ -313,6 +371,7 @@ function empezarOracion(i) {
   mostrarTexto(true);
   S.rezo = -0.6;
   S.acelera = false;
+  actualizarMedallones(false);
   guardarProgreso();
 }
 
@@ -457,6 +516,7 @@ function encajado() {
   vibrar(20);
   mostrarTexto(false);
   S.idx = i + 1;
+  actualizarMedallones(true);
   if (S.idx < S.seq.length) guardarProgreso();
   const ultimaDe = (grupo) => it.zona === 'final' && it.grupo === grupo && S.seq[i + 1]?.grupo !== grupo;
   let sigue = null;
@@ -647,6 +707,15 @@ function dibujar() {
   }
   fe.style.transform = `translate(${F.x - F.tam / 2}px, ${y - F.tam / 2}px) scale(${s})`;
   fe.style.opacity = F.a;
+  // medallones: al pie de la franja de la gota, solo mientras se reza
+  const med = $('medallones');
+  const rezo = S.pantalla === 'rosario' && ['rezando', ...COLOCAR, 'pausa'].includes(S.fase);
+  med.hidden = S.pantalla !== 'rosario';
+  if (!med.hidden && S.zonas) {
+    med.classList.toggle('fuera', !rezo);
+    med.classList.toggle('tenue', rezo && S.seq[Math.min(S.idx, S.seq.length - 1)]?.zona === 'inicio');
+    med.style.transform = `translate(-50%, ${(S.zonas.medallones + (MED - 50) / 2).toFixed(0)}px)`;
+  }
   fe.style.cursor = S.fase === 'lista' ? 'grab' : S.fase === 'arrastrando' ? 'grabbing' : 'default';
   if (F.a > 0.01 && S.pantalla === 'rosario') liquido.draw();
 
@@ -736,6 +805,11 @@ $('dbg-registro').onclick = () => {
   guardar('registro', registro);
   $('dbg-msg').textContent = 'Añadidos 10 rezos de prueba.';
 };
+$('dbg-cuentas').onclick = () => {
+  ajustes.todasCuentas = true;
+  guardar('ajustes', ajustes);
+  $('dbg-msg').textContent = 'Todas las cuentas desbloqueadas (en Mi registro).';
+};
 $('dbg-decena').onclick = () => {
   cerrarAjustes();
   PS.saltarDecena();
@@ -768,12 +842,22 @@ $('btn-int-saltar').onclick = () => {
 $('int-titulo').textContent = UI.intencionTitulo;
 $('int-ayuda').textContent = UI.intencionAyuda;
 $('int-texto').placeholder = UI.intencionHueco;
-for (const idea of UI.intencionIdeas) {
-  const b = document.createElement('button');
-  b.className = 'opc';
-  b.textContent = idea;
-  b.onclick = () => ($('int-texto').value = idea);
-  $('int-ideas').appendChild(b);
+function pintarIdeas() {
+  const cont = $('int-ideas');
+  cont.innerHTML = '';
+  const chip = (texto, veces) => {
+    const b = document.createElement('button');
+    b.className = 'opc';
+    b.textContent = texto;
+    if (veces) b.insertAdjacentHTML('beforeend', `<small>×${veces}</small>`);
+    b.onclick = () => ($('int-texto').value = texto);
+    cont.appendChild(b);
+  };
+  // primero las intenciones propias (las más recientes), luego las ideas fijas que no se repitan
+  const mias = intenciones(registro).slice(0, 5);
+  mias.forEach((o) => chip(o.texto, o.veces));
+  const usadas = new Set(mias.map((o) => o.texto.toLowerCase()));
+  UI.intencionIdeas.filter((t) => !usadas.has(t.toLowerCase())).forEach((t) => chip(t));
 }
 $('btn-volver').onclick = () => irA('inicio');
 $('btn-album-volver').onclick = () => irA('inicio');
@@ -825,6 +909,7 @@ window.PS = {
     else if (it.zona === 'decena') fin = inicioDecena(it.decena) + POR_DECENA - 1;
     for (let i = 0; i <= fin; i++) camino.estado[i] = 1;
     S.idx = fin + 1;
+    actualizarMedallones(false);
     F.a = 0;
     mostrarTexto(false);
     if (it.zona === 'inicio') anuncio(0);

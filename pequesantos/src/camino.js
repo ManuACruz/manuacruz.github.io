@@ -27,6 +27,7 @@ export class Camino {
     this.mid = (first + last) / 2;
     this.L = last - first + 1 + GAP;
     this.cam = { x: 0, y: 0, s: 50, ax: 0, ay: 0 };
+    this.colores = ['#fff6c8', '#f4bd3a', '#a8690c', 'rgba(255,196,70,0.85)']; // estilo de las cuentas hechas
     this.reset([]);
   }
 
@@ -35,6 +36,7 @@ export class Camino {
     this.estado = new Array(seq.length).fill(0); // 0 vacía, 1 dorada
     this.pop = new Array(seq.length).fill(-9);
     this.esc = new Array(seq.length).fill(0.8); // tamaño mostrado de cada hueco (se suaviza)
+    this.av = new Array(seq.length).fill(1); // opacidad propia de cada cuenta (se suaviza)
     this.tPrev = null;
     this.actual = 0;
     this.llamar = false; // la forma está lista: el hueco llama más la atención
@@ -61,6 +63,7 @@ export class Camino {
       this.estado.push(0);
       this.pop.push(-9);
       this.esc.push(0.4);
+      this.av.push(1);
     }
   }
 
@@ -137,7 +140,9 @@ export class Camino {
       const f = this.foco ?? 0;
       const p = this.pos(f);
       if (this.seq[f]?.zona === 'decena') {
-        const x0 = this.pos(INICIO).x, x1 = this.pos(INICIO + EN_LINEA - 1).x;
+        // solo se enseña (y se recorre) la decena que se está rezando
+        const d0 = INICIO + this.seq[f].decena * POR_DECENA;
+        const x0 = this.pos(d0).x, x1 = this.pos(d0 + POR_DECENA - 1).x;
         this.scroll = clamp(this.scroll, x0 - p.x, x1 - p.x);
       } else this.scroll = 0;
       return { x: p.x + this.scroll, y: p.y, s: clamp(Math.min(R.w * 0.17, R.h * 0.5), 40, 96), ax: R.x + R.w / 2, ay: R.y + R.h / 2 };
@@ -204,6 +209,11 @@ export class Camino {
 
     const A = this.alfa, vis = this.visible;
     const P0 = INICIO, P1 = INICIO + EN_LINEA - 1; // primera y última cuenta de la línea
+    // Siguiendo una cuenta de la línea solo se ve su decena: el Rosario entero abruma.
+    const itF = this.seq[this.foco];
+    const sola = this.modo === 'foco' && itF?.zona === 'decena' ? itF.decena : -1;
+    this.solaK = (this.solaK ?? 0) + ((sola >= 0 ? 1 : 0) - (this.solaK ?? 0)) * ks;
+    const entera = 1 - this.solaK; // lo que solo se ve con la línea entera
 
     // Siguiendo una cuenta, el camino no sale de su franja: el colgante vertical
     // se metería detrás de la gota. Se recorta con un borde suave arriba.
@@ -240,8 +250,13 @@ export class Camino {
     trazo([...colg, med], GRIS, A.inicio);
     trazo(colg.slice(0, hechasC), ORO, A.inicio);
     if (hechasC === INICIO) trazo([colg[INICIO - 1], med], ORO, A.inicio);
-    trazo([med, ...linea], GRIS, A.decena);
-    if (hechasL) trazo([med, ...linea.slice(0, hechasL)], ORO, A.decena);
+    trazo([med, ...linea], GRIS, A.decena * entera);
+    if (hechasL) trazo([med, ...linea.slice(0, hechasL)], ORO, A.decena * entera);
+    if (sola >= 0) {
+      const a = sola * POR_DECENA, b = a + POR_DECENA;
+      trazo(linea.slice(a, b), GRIS, A.decena * this.solaK);
+      if (hechasL > a + 1) trazo(linea.slice(a, Math.min(b, hechasL)), ORO, A.decena * this.solaK);
+    }
     if (cerrado) {
       const k = clamp((this.morph - 0.985) / 0.015, 0, 1);
       trazo([pts[P1], med], hechasL === EN_LINEA ? ORO : GRIS, A.decena * k);
@@ -250,17 +265,17 @@ export class Camino {
     const fin = pts.slice(P1 + 1);
     trazo(fin, GRIS, A.final);
     // medalla de unión
-    const am = Math.max(A.inicio, A.decena);
+    const am = Math.max(A.inicio, A.decena * entera);
     if (am > 0.01) {
       ctx.globalAlpha = vis * am;
       this.cuenta(ctx, med.x, med.y, s * 0.22, 'circulo', 1, 0, t, tranquilo);
     }
 
     // separadores entre decenas y número de cada decena
-    ctx.globalAlpha = vis * A.decena;
+    ctx.globalAlpha = vis * A.decena * entera;
     ctx.strokeStyle = 'rgba(255,224,138,0.55)';
     ctx.lineWidth = Math.max(1.5, s * 0.05);
-    for (let d = 1; d < 5 && A.decena > 0.01; d++) {
+    for (let d = 1; d < 5 && A.decena * entera > 0.01; d++) {
       const a = pts[P0 + d * POR_DECENA - 1], b = pts[P0 + d * POR_DECENA];
       const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
       const nx = -dy / l, ny = dx / l, L = s * 0.42;
@@ -270,8 +285,8 @@ export class Camino {
       ctx.lineTo(mx + nx * L, my + ny * L);
       ctx.stroke();
     }
-    if (this.morph < 0.15 && s > 30 && A.decena > 0.01) {
-      ctx.globalAlpha = vis * A.decena * (1 - this.morph / 0.15);
+    if (this.morph < 0.15 && s > 30 && A.decena * entera > 0.01) {
+      ctx.globalAlpha = vis * A.decena * entera * (1 - this.morph / 0.15);
       ctx.font = `700 ${Math.round(s * 0.26)}px ui-rounded, "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -287,7 +302,9 @@ export class Camino {
     // cuentas
     for (let i = 0; i < n; i++) {
       const p = pts[i];
-      let ag = A[this.seq[i].zona];
+      const it = this.seq[i];
+      this.av[i] += ((sola >= 0 && it.zona === 'decena' && it.decena !== sola ? 0 : 1) - this.av[i]) * ks;
+      let ag = A[it.zona] * this.av[i];
       if (recorte) ag *= clamp((p.y - techo) / (s * 0.7), 0, 1);
       if (ag <= 0.01) continue;
       ctx.globalAlpha = vis * ag;
@@ -348,10 +365,11 @@ export class Camino {
     trazar(ctx, forma, r);
     if (dorada) {
       const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.05, 0, 0, r * 1.05);
-      g.addColorStop(0, '#fff6c8');
-      g.addColorStop(0.45, '#f4bd3a');
-      g.addColorStop(1, '#a8690c');
-      ctx.shadowColor = 'rgba(255,196,70,0.85)';
+      const c = this.colores;
+      g.addColorStop(0, c[0]);
+      g.addColorStop(0.45, c[1]);
+      g.addColorStop(1, c[2]);
+      ctx.shadowColor = c[3];
       ctx.shadowBlur = r * (tranquilo ? 0.5 : 0.9 + 0.3 * Math.sin(t * 2 + x * 0.05)) + ola * r * 2;
       ctx.fillStyle = g;
       ctx.fill();

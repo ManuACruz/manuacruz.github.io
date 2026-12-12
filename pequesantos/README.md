@@ -18,8 +18,11 @@ Una app en español para que los niños recen el Rosario forma a forma y complet
   - Después se ofrecen, opcionales, las Letanías de la Virgen y un Padre Nuestro, tres Ave Marías y un Gloria por el Papa (indulgencia plenaria).
   - El comienzo y el final usan la misma pantalla que las decenas: la cámara se acerca a sus formas y esconde el resto del rosario.
   - Los misterios se eligen según el día de la semana.
+- **Progreso.** Mientras se reza una decena solo se ven sus 13 huecos. Encima hay cinco medallones, uno por misterio: el de la decena actual se va pintando, un trozo por cada Ave María.
+- **Inicio.** Una vela por cada día rezado de la semana (sin rachas) y el sticker que se puede ganar hoy, en silueta.
 - **Intención.** Al empezar un Rosario nuevo se puede escribir por qué o por quién se reza (opcional). Se ve durante el rezo y al final.
 - **Mi registro.** Cuántos Rosarios llevas y un calendario: los días rezados salen en dorado, y al tocar un día se ven la hora, los misterios y la intención.
+- **Mi rosario.** En el registro se elige el estilo de las cuentas (oro, nácar, madera de olivo, cristal azul, rosa); se desbloquean a los 3, 7, 15 y 30 Rosarios. Las intenciones ya usadas aparecen primero al empezar, y el registro cuenta los Rosarios rezados por cada una.
 - **Álbum.** Rezar el Rosario completo da un sticker al día (13 en total). Los stickers se arrastran libremente sobre el Belén.
 - **Ajustes** (⚙, en el inicio y durante el rezo): velocidad del texto, efectos tranquilos y empezar el Rosario de nuevo.
 - **Modo debug** (en Ajustes, o con `?debug` en la dirección): desbloquear todos los stickers, vaciar el álbum, añadir rezos de prueba al registro, saltar decena y terminar el Rosario.
@@ -43,7 +46,8 @@ Haz doble clic en `serve.cmd` y abre `http://localhost:8085`. También sirve en 
 | `src/formas.js` | Las cuatro formas, en versión canvas |
 | `src/subtitulo.js` | Letras doradas de la oración |
 | `src/misterios.js` | Emblemas SVG de los 20 misterios |
-| `src/registro.js` | Pantalla del registro con el calendario |
+| `src/registro.js` | Registro: calendario de velas, intenciones y estilos de cuentas |
+| `src/cuentas.js` | Estilos de las cuentas y cuándo se desbloquean |
 | `src/belen.js`, `src/album.js` | Fondo, stickers y pantalla del álbum |
 | `src/fx.js` | Tweens y partículas |
 | `tools/check.mjs` | Comprobación de datos (`node tools/check.mjs`) |
