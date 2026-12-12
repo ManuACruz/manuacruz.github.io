@@ -1,6 +1,6 @@
 // PequeSantos: pantallas, flujo del rezo, guardado y ganchos de prueba (window.PS).
 import { ORACIONES, MISTERIOS, ORDINALES, UI } from './textos.js';
-import { construirSecuencia, misteriosDelDia, misterio, hoy, EN_LINEA, POR_DECENA } from './rosario.js';
+import { construirSecuencia, misteriosDelDia, misterio, hoy, EN_LINEA, POR_DECENA, INICIO } from './rosario.js';
 import { Camino } from './camino.js';
 import { Liquido } from './liquido.js';
 import { Subtitulo } from './subtitulo.js';
@@ -56,7 +56,7 @@ const S = {
   set: 'gozosos', seq: [], idx: 0, rezo: 0, idle: 0,
   rosario: false, W: 1, H: 1, panelAccion: null,
   Z: { t: 0.44, g: 0.36, s: 0.2 }, zonas: null, // peso de las tres franjas: texto, gota, huecos
-  acelera: false, scrollIdle: 0, intencion: '',
+  acelera: false, scrollIdle: 0, intencion: '', extras: { letanias: false, papa: false },
 };
 // La gota de oración: posición, escala de animación (s), escala de su franja (z), opacidad.
 const F = { x: 0, y: 0, s: 1, z: 1, a: 0, tam: 200, ox: 0, oy: 0, tx: 0, ty: 0 };
@@ -72,15 +72,17 @@ const vibrar = (ms) => {
 // los huecos cuando hay que colocar la gota, el camino entero al cerrar una decena.
 const TOP = 60, BOT = 6;
 const COLOCAR = ['llena', 'lista', 'arrastrando', 'volviendo', 'encajando'];
+// Los rezos iniciales y finales usan las mismas franjas que las decenas; solo cambian al formar
+// el círculo y al final, cuando lo que importa es ver el rosario entero.
 function pesos() {
-  const f = S.fase, r = S.rosario;
+  const f = S.fase;
   if (f === 'fin') return [0, 0, 1];
-  if (f === 'anuncio') return [0.5, 0.22, 0.28];
+  if (f === 'anuncio' || f === 'pregunta') return [0.5, 0.22, 0.28];
   if (f === 'decena') return [0.4, 0.18, 0.42];
   if (f === 'circulo') return [0.26, 0.14, 0.6];
-  if (COLOCAR.includes(f)) return r ? [0.16, 0.3, 0.54] : [0.2, 0.4, 0.4];
-  if (f === 'pausa') return r ? [0.3, 0.25, 0.45] : [0.38, 0.34, 0.28];
-  return r ? [0.32, 0.26, 0.42] : [0.44, 0.36, 0.2];
+  if (COLOCAR.includes(f)) return [0.2, 0.4, 0.4];
+  if (f === 'pausa') return [0.38, 0.34, 0.28];
+  return [0.44, 0.36, 0.2];
 }
 
 function zonas() {
@@ -116,7 +118,7 @@ function actualizarZonas(k) {
     F.y = z.gota.y;
   }
   camino.region = z.huecos;
-  camino.franja = S.rosario ? 1 - camino.morph : 1;
+  camino.franja = S.fase === 'circulo' || S.fase === 'fin' ? 1 - camino.morph : 1;
 }
 
 function aplicarLayout() {
@@ -165,13 +167,14 @@ function progresoDeHoy() {
   return p && p.dia === hoy() ? p : null;
 }
 function guardarProgreso() {
-  guardar('progreso', { dia: hoy(), set: S.set, idx: S.idx, intencion: S.intencion });
+  guardar('progreso', { dia: hoy(), set: S.set, idx: S.idx, intencion: S.intencion, extras: S.extras });
 }
 
 function mostrarTexto(v) {
   $('oracion').classList.toggle('ve', v);
 }
 
+// Panel en la zona libre. o.boton/o.accion es el botón principal; o.no/o.accionNo, uno opcional.
 function panel(o) {
   const el = $('panel');
   el.querySelector('.emblema').innerHTML = o.emblema || '';
@@ -180,9 +183,11 @@ function panel(o) {
   el.querySelector('h2').textContent = o.titulo || '';
   el.querySelector('.frase').textContent = o.frase || '';
   el.querySelector('.pie').textContent = o.pie || '';
-  const b = el.querySelector('button');
-  b.innerHTML = `${o.boton} <span>▸</span>`;
+  $('panel-si').innerHTML = `${o.boton} <span>▸</span>`;
+  $('panel-no').textContent = o.no || '';
+  $('panel-no').hidden = !o.no;
   S.panelAccion = o.accion;
+  S.panelNo = o.accionNo || null;
   el.hidden = false;
   el.classList.remove('sale');
   void el.offsetWidth;
@@ -191,6 +196,7 @@ function panel(o) {
 function cerrarPanel(ya) {
   const el = $('panel');
   S.panelAccion = null;
+  S.panelNo = null;
   if (el.hidden) return;
   el.classList.remove('entra');
   if (ya) {
@@ -202,12 +208,14 @@ function cerrarPanel(ya) {
     if (!S.panelAccion) el.hidden = true;
   }, 320);
 }
-$('panel').querySelector('button').addEventListener('click', () => {
-  const a = S.panelAccion;
-  if (!a) return;
-  cerrarPanel();
-  a();
-});
+for (const [id, k] of [['panel-si', 'panelAccion'], ['panel-no', 'panelNo']]) {
+  $(id).addEventListener('click', () => {
+    const a = S[k];
+    if (!a) return;
+    cerrarPanel();
+    a();
+  });
+}
 
 // ---------- flujo del rosario ----------
 // Al empezar un Rosario nuevo se pregunta la intención (opcional); al retomarlo, no.
@@ -218,35 +226,52 @@ function empezarRosario() {
   irA('intencion');
 }
 
+const zona = (i) => S.seq[i]?.zona;
+const inicioDecena = (d) => INICIO + d * POR_DECENA;
+const FIN0 = INICIO + EN_LINEA; // primer rezo final (la Salve)
+
+// Qué grupos del camino se ven: solo el que se está rezando, salvo al formar el círculo y al final.
+function verGrupos(inicio, decena, final) {
+  Object.assign(camino.alfaObj, { inicio, decena, final });
+}
+function gruposDe(i) {
+  const z = zona(i);
+  verGrupos(z === 'inicio' ? 1 : 0, z === 'decena' ? 1 : 0, z === 'final' ? 1 : 0);
+}
+
 function arrancar(prog) {
   if (prog) S.intencion = prog.intencion || '';
+  S.extras = Object.assign({ letanias: false, papa: false }, prog?.extras);
   S.set = prog ? prog.set : misteriosDelDia();
-  S.seq = construirSecuencia();
+  S.seq = construirSecuencia(S.extras);
   camino.reset(S.seq);
   S.rosario = false;
   S.idx = prog ? Math.min(prog.idx, S.seq.length - 1) : 0;
   for (let i = 0; i < S.idx; i++) camino.estado[i] = 1;
-  if (S.idx >= EN_LINEA) {
+  if (S.idx >= FIN0) {
     camino.morph = 1;
-    camino.colgante = 1;
     S.rosario = true;
   }
+  gruposDe(S.idx);
+  Object.assign(camino.alfa, camino.alfaObj);
   camino.actual = S.idx;
   irA('rosario');
-  S.fase = S.idx < EN_LINEA && S.idx % POR_DECENA === 0 ? 'anuncio' : 'rezando';
+  const it = S.seq[S.idx];
+  S.fase = it.zona === 'decena' && it.enDecena === 0 ? 'anuncio' : 'rezando';
   aplicarLayout();
   $('barra-titulo').textContent = MISTERIOS[S.set].nombre;
   $('barra-intencion').textContent = S.intencion ? `${UI.rezasPor}: ${S.intencion}` : '';
-  if (S.idx < EN_LINEA && S.idx % POR_DECENA === 0) anuncio(S.idx / POR_DECENA);
+  if (S.fase === 'anuncio') anuncio(it.decena);
   else empezarOracion(S.idx);
 }
 
 function anuncio(d) {
   S.fase = 'anuncio';
   camino.modo = 'foco';
-  camino.actual = d * POR_DECENA;
+  camino.actual = inicioDecena(d);
   camino.llamar = false;
   camino.rango = null;
+  gruposDe(camino.actual);
   mostrarTexto(false);
   F.a = 0;
   const m = misterio(S.set, d);
@@ -257,8 +282,14 @@ function anuncio(d) {
     frase: m.frase,
     pie: `${m.cita} · Fruto: ${m.fruto}`,
     boton: UI.empezarDecena,
-    accion: () => empezarOracion(d * POR_DECENA),
+    accion: () => empezarOracion(inicioDecena(d)),
   });
+}
+
+function supDe(it) {
+  if (it.zona === 'inicio') return UI.comienzo;
+  if (it.zona === 'decena') return `${ORDINALES[it.decena]} misterio ${singular(S.set)}`;
+  return it.grupo === 'papa' ? UI.porElPapa : UI.rezosFinales;
 }
 
 function empezarOracion(i) {
@@ -266,9 +297,10 @@ function empezarOracion(i) {
   const it = S.seq[i];
   camino.actual = i;
   camino.llamar = false;
-  camino.modo = S.rosario ? 'ver' : 'foco';
+  camino.modo = 'foco';
   camino.ola = null;
   camino.rango = null;
+  gruposDe(i);
   liquido.setForma(it.forma);
   Object.assign(liquido.u, { fill: 0, full: 0, flash: 0 });
   killTweens(F);
@@ -276,13 +308,11 @@ function empezarOracion(i) {
   actualizarZonas(0);
   Object.assign(F, { s: 0.5, a: 0 });
   tween(F, { s: 1, a: 1 }, 0.55, { ease: ease.backOut });
-  const sup = it.decena >= 0 ? `${ORDINALES[it.decena]} misterio ${singular(S.set)}` : UI.rezosFinales;
-  $('etiqueta').innerHTML = `<span class="sup">${sup}</span><span class="nom">${it.etiqueta}</span>`;
+  $('etiqueta').innerHTML = `<span class="sup">${supDe(it)}</span><span class="nom">${it.etiqueta}</span>`;
   sub.set(ORACIONES[it.tipo].texto, VEL[ajustes.velocidad] * RAPIDO);
   mostrarTexto(true);
   S.rezo = -0.6;
   S.acelera = false;
-  S.fase = 'rezando';
   guardarProgreso();
 }
 
@@ -356,7 +386,7 @@ lienzo.addEventListener('pointerdown', (e) => {
   } else if (enGota && S.fase === 'lista') {
     modo = 'gota';
     empezarArrastre(x, y);
-  } else if (y >= S.zonas.huecos.y - 16 && camino.modo === 'foco' && !S.rosario) {
+  } else if (y >= S.zonas.huecos.y - 16 && camino.modo === 'foco' && zona(camino.actual) === 'decena') {
     modo = 'scroll';
     camino.agarrado = true;
   }
@@ -400,7 +430,7 @@ lienzo.addEventListener('pointercancel', finPuntero);
 lienzo.addEventListener(
   'wheel',
   (e) => {
-    if (S.pantalla !== 'rosario' || camino.modo !== 'foco' || S.rosario) return;
+    if (S.pantalla !== 'rosario' || camino.modo !== 'foco' || zona(camino.actual) !== 'decena') return;
     camino.scroll += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / camino.cam.s;
     S.scrollIdle = 0;
     e.preventDefault();
@@ -428,15 +458,17 @@ function encajado() {
   mostrarTexto(false);
   S.idx = i + 1;
   if (S.idx < S.seq.length) guardarProgreso();
-  if (it.decena >= 0 && it.enDecena === POR_DECENA - 1) {
+  const ultimaDe = (grupo) => it.zona === 'final' && it.grupo === grupo && S.seq[i + 1]?.grupo !== grupo;
+  let sigue = null;
+  if (it.zona === 'inicio' && it.k === INICIO - 1) sigue = () => anuncio(0);
+  else if (it.zona === 'decena' && it.enDecena === POR_DECENA - 1) sigue = () => finDecena(it.decena);
+  else if (ultimaDe('salve')) sigue = preguntarLetanias;
+  else if (ultimaDe('letanias')) sigue = preguntarPapa;
+  else if (ultimaDe('papa')) sigue = finRosario;
+  if (sigue) {
     S.fase = 'pausa';
     camino.actual = -1;
-    return after(0.35, () => finDecena(it.decena));
-  }
-  if (i === S.seq.length - 1) {
-    S.fase = 'pausa';
-    camino.actual = -1;
-    return after(0.35, finRosario);
+    return after(0.35, sigue);
   }
   S.fase = 'pausa';
   camino.actual = i + 1;
@@ -447,7 +479,7 @@ function finDecena(d) {
   S.fase = 'decena';
   camino.modo = 'ver';
   camino.actual = -1;
-  camino.ola = { t0: S.t + 0.55, a: d * POR_DECENA, b: d * POR_DECENA + POR_DECENA - 1 };
+  camino.ola = { t0: S.t + 0.55, a: inicioDecena(d), b: inicioDecena(d) + POR_DECENA - 1 };
   camino.rango = [camino.ola.a, camino.ola.b];
   const m = misterio(S.set, d);
   after(1.5, () => {
@@ -470,22 +502,54 @@ function formarRosario() {
   camino.ola = null;
   camino.rango = null;
   S.rosario = true;
-  aplicarLayout();
+  verGrupos(1, 1, 0);
   tween(camino, { morph: 1 }, 3.6, {
     ease: ease.sineInOut,
     done: () => {
-      camino.ola = { t0: S.t, a: 0, b: EN_LINEA - 1 };
-      const m = camino.slot(EN_LINEA - 1);
-      if (!ajustes.tranquilo) burst(m.x, m.y + 10, 20, { color: ORO, kind: 'star', speed: 300, g: 100, size: 4, life: 1, screen: true });
-      tween(camino, { colgante: 1 }, 1.4, {
-        delay: 0.4,
-        ease: ease.linear,
-        done: () => {
-          camino.actual = EN_LINEA;
-          panel({ titulo: UI.rosarioFormado, frase: 'Ahora, los rezos finales.', boton: UI.rezosFinales, accion: () => empezarOracion(EN_LINEA) });
-        },
+      camino.ola = { t0: S.t, a: 0, b: FIN0 - 1 };
+      const m = camino.aPantalla(camino.medalla());
+      if (!ajustes.tranquilo) burst(m.x, m.y, 20, { color: ORO, kind: 'star', speed: 300, g: 100, size: 4, life: 1, screen: true });
+      after(1.4, () => {
+        if (S.fase !== 'circulo') return;
+        panel({ titulo: UI.rosarioFormado, frase: UI.rosarioFormadoFrase, boton: UI.rezarSalve, accion: () => empezarOracion(FIN0) });
       });
     },
+  });
+}
+
+// Rezos finales opcionales: se pregunta al terminar la Salve y al terminar las Letanías.
+function ampliar(clave) {
+  S.extras[clave] = true;
+  S.seq = construirSecuencia(S.extras);
+  camino.ampliar(S.seq);
+}
+function preguntarLetanias() {
+  S.fase = 'pregunta';
+  panel({
+    emblema: '',
+    titulo: UI.letaniasPregunta,
+    frase: UI.letaniasFrase,
+    boton: UI.letaniasSi,
+    accion: () => {
+      ampliar('letanias');
+      empezarOracion(S.seq.findIndex((x) => x.grupo === 'letanias'));
+    },
+    no: UI.letaniasNo,
+    accionNo: preguntarPapa,
+  });
+}
+function preguntarPapa() {
+  S.fase = 'pregunta';
+  panel({
+    titulo: UI.papaPregunta,
+    frase: UI.papaFrase,
+    boton: UI.papaSi,
+    accion: () => {
+      ampliar('papa');
+      empezarOracion(S.seq.findIndex((x) => x.grupo === 'papa'));
+    },
+    no: UI.terminar,
+    accionNo: finRosario,
   });
 }
 
@@ -493,6 +557,8 @@ function finRosario() {
   S.fase = 'fin';
   camino.modo = 'ver';
   camino.actual = -1;
+  S.rosario = true;
+  verGrupos(1, 1, 1);
   camino.ola = { t0: S.t + 0.6, a: 0, b: S.seq.length - 1 };
   guardar('progreso', null);
   const ahora = new Date();
@@ -757,30 +823,34 @@ window.PS = {
     arrancar(null);
   },
   completar,
+  // Completa el tramo actual: el comienzo, una decena o lo que quede del final.
   saltarDecena() {
-    if (S.pantalla !== 'rosario' || S.idx >= EN_LINEA) return S.fase;
+    if (S.pantalla !== 'rosario') return S.fase;
     cerrarPanel(true);
     clearTweens();
-    const d = Math.floor(S.idx / POR_DECENA);
-    for (let i = 0; i < (d + 1) * POR_DECENA; i++) camino.estado[i] = 1;
-    S.idx = (d + 1) * POR_DECENA;
+    const it = S.seq[S.idx];
+    let fin = S.seq.length - 1;
+    if (it.zona === 'inicio') fin = INICIO - 1;
+    else if (it.zona === 'decena') fin = inicioDecena(it.decena) + POR_DECENA - 1;
+    for (let i = 0; i <= fin; i++) camino.estado[i] = 1;
+    S.idx = fin + 1;
     F.a = 0;
     mostrarTexto(false);
-    guardarProgreso();
-    finDecena(d);
+    if (it.zona === 'inicio') anuncio(0);
+    else if (it.zona === 'decena') {
+      guardarProgreso();
+      finDecena(it.decena);
+    } else preguntarLetanias();
     return S.fase + ' ' + S.idx;
   },
   terminar() {
-    if (S.pantalla !== 'rosario') empezarRosario();
+    if (S.pantalla !== 'rosario') arrancar(null);
     cerrarPanel(true);
     clearTweens();
     camino.estado.fill(1);
     camino.morph = 1;
-    camino.colgante = 1;
-    S.rosario = true;
     F.a = 0;
     mostrarTexto(false);
-    aplicarLayout();
     finRosario();
     return S.fase;
   },

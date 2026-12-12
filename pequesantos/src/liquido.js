@@ -27,6 +27,35 @@ float sdHeart(vec2 p) {
   if (p.y + p.x > 1.0) return sqrt(dot2(p - vec2(0.25, 0.75))) - sqrt(2.0) / 4.0;
   return sqrt(min(dot2(p - vec2(0.0, 1.0)), dot2(p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y);
 }
+float sdEqTri(vec2 p, float r) {
+  const float k = 1.7320508;
+  p.x = abs(p.x) - r;
+  p.y = p.y + r / k;
+  if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
+  p.x -= clamp(p.x, -2.0 * r, 0.0);
+  return -length(p) * sign(p.y);
+}
+float sdUnevenCapsule(vec2 p, float r1, float r2, float h) {
+  p.x = abs(p.x);
+  float b = (r1 - r2) / h;
+  float a = sqrt(1.0 - b * b);
+  float k = dot(p, vec2(-b, a));
+  if (k < 0.0) return length(p) - r1;
+  if (k > a * h) return length(p - vec2(0.0, h)) - r2;
+  return dot(p, vec2(a, b)) - r1;
+}
+float sdStar5(vec2 p, float r, float rf) {
+  const vec2 k1 = vec2(0.809016994375, -0.587785252292);
+  const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
+  p.x = abs(p.x);
+  p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+  p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+  p.x = abs(p.x);
+  p.y -= r;
+  vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+  float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+}
 float shape(vec2 p) {
   if (uShape < 0.5) return length(p) - 0.78;
   if (uShape < 1.5) {
@@ -35,7 +64,11 @@ float shape(vec2 p) {
     return min(v, h) - 0.04;
   }
   if (uShape < 2.5) return sdRhombus(p, vec2(0.62, 0.88)) - 0.03;
-  return sdHeart((p + vec2(0.0, 0.86)) / 1.56) * 1.56;
+  if (uShape < 3.5) return sdHeart((p + vec2(0.0, 0.86)) / 1.56) * 1.56;
+  if (uShape < 4.5) return min(sdBox(p, vec2(0.19, 0.68)), sdBox(p, vec2(0.68, 0.19))) - 0.08;
+  if (uShape < 5.5) return sdEqTri(p + vec2(0.0, 0.25), 0.78) - 0.06;
+  if (uShape < 6.5) return sdUnevenCapsule(p + vec2(0.0, 0.3), 0.55, 0.06, 0.95);
+  return sdStar5(p + vec2(0.0, 0.08), 0.86, 0.5) - 0.05;
 }
 
 void main() {

@@ -1,7 +1,10 @@
-// El camino de oraciones: las 66 formas en línea, la cámara que las sigue
-// y la transformación de la línea en el círculo del rosario.
+// El camino de oraciones y la cámara que lo sigue. Tres grupos de cuentas:
+// - el colgante (rezos iniciales), que cuelga en vertical de la medalla, de la cruz hacia arriba;
+// - la línea de las cinco decenas, que al final se dobla en el círculo del rosario;
+// - los rezos finales, en fila dentro del círculo (la Salve en el centro).
+// Cada grupo tiene su opacidad (alfa) para enseñar solo lo que importa en cada momento.
 import { TAM, trazar } from './formas.js';
-import { EN_LINEA, POR_DECENA } from './rosario.js';
+import { EN_LINEA, POR_DECENA, INICIO } from './rosario.js';
 import { clamp, lerp, drawParticles } from './fx.js';
 
 const GAP = 0.8; // espacio extra entre decenas (unidad = separación entre cuentas)
@@ -36,7 +39,8 @@ export class Camino {
     this.actual = 0;
     this.llamar = false; // la forma está lista: el hueco llama más la atención
     this.morph = 0; // 0 línea, 1 círculo
-    this.colgante = 0; // aparición de los rezos finales
+    this.alfa = { inicio: 1, decena: 0, final: 0 }; // opacidad de cada grupo (se suaviza hacia alfaObj)
+    this.alfaObj = { inicio: 1, decena: 0, final: 0 };
     this.ola = null; // { t0, a, b }: ola de brillo sobre un tramo
     this.modo = 'foco'; // 'foco' sigue la cuenta actual, 'ver' encuadra todo en la región
     this.region = { x: 0, y: 0, w: 1, h: 1 };
@@ -46,6 +50,18 @@ export class Camino {
     this.rango = null; // [a, b]: cuentas a encuadrar en modo 'ver' si la línea entera no cabe
     this.scroll = 0; // desplazamiento manual del camino (en cuentas), para ver cómo vas
     this.agarrado = false;
+    this.foco = 0;
+  }
+
+  // Cambia la secuencia por otra más larga (rezos finales opcionales) sin perder el estado.
+  ampliar(seq) {
+    const n0 = this.seq.length;
+    this.seq = seq;
+    for (let i = n0; i < seq.length; i++) {
+      this.estado.push(0);
+      this.pop.push(-9);
+      this.esc.push(0.4);
+    }
   }
 
   resize(W, H) {
@@ -66,22 +82,31 @@ export class Camino {
     return this.L / (Math.PI * 2);
   }
 
-  // Posición en el mundo de la cuenta i (y hacia abajo).
-  pos(i) {
-    if (i < EN_LINEA) {
-      const s = this.lx[i] - this.mid;
-      if (this.morph < 1e-4) return { x: s, y: 0 };
-      const r = this.L / (this.morph * Math.PI * 2);
-      const a = s / r;
-      return { x: r * Math.sin(a), y: r * (1 - Math.cos(a)) };
-    }
-    const k = i - EN_LINEA;
-    const r = this.radioCirculo();
-    return { x: 0, y: 2 * r + 1.15 + k * 1.05 + (k === 5 ? 0.3 : 0) };
+  // Punto de la línea a una distancia s de su centro, doblada según morph.
+  doblar(s) {
+    if (this.morph < 1e-4) return { x: s, y: 0 };
+    const r = this.L / (this.morph * Math.PI * 2);
+    const a = s / r;
+    return { x: r * Math.sin(a), y: r * (1 - Math.cos(a)) };
   }
 
+  // Posición en el mundo de la cuenta i (y hacia abajo).
+  pos(i) {
+    const it = this.seq[i];
+    if (!it) return { x: 0, y: 0 };
+    if (it.zona === 'decena') return this.doblar(this.lx[it.k] - this.mid);
+    if (it.zona === 'inicio') {
+      const m = this.medalla();
+      return { x: m.x, y: m.y + 1 + (INICIO - 1 - it.k) * 1.05 };
+    }
+    return { x: it.k * 1.1, y: this.radioCirculo() * this.morph };
+  }
+
+  // La medalla une el colgante con los dos extremos de la línea: a la izquierda de la línea
+  // mientras es recta, abajo del todo cuando se cierra el círculo.
   medalla() {
-    return { x: 0, y: 2 * this.radioCirculo() + 0.25 };
+    const p = this.doblar(-this.L / 2);
+    return { x: p.x, y: p.y + 0.25 * this.morph };
   }
 
   aPantalla(p) {
@@ -93,9 +118,11 @@ export class Camino {
     return this.aPantalla(this.pos(i));
   }
 
-  caja(a = 0, b = (this.colgante > 0 ? this.seq.length : EN_LINEA) - 1) {
+  // Caja de las cuentas a..b (por defecto, las de los grupos que se quieren ver).
+  caja(a = 0, b = this.seq.length - 1) {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (let i = a; i <= b; i++) {
+      if (this.alfaObj[this.seq[i].zona] < 0.5) continue;
       const p = this.pos(i);
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
     }
@@ -105,22 +132,29 @@ export class Camino {
   objetivo() {
     const R = this.region;
     if (this.modo === 'foco') {
-      const p = this.pos(Math.max(0, this.actual));
-      const x0 = this.pos(0).x, x1 = this.pos(EN_LINEA - 1).x;
-      this.scroll = clamp(this.scroll, x0 - p.x, x1 - p.x);
+      // entre una oración y otra (actual = -1) la cámara se queda donde estaba
+      if (this.actual >= 0) this.foco = this.actual;
+      const f = this.foco ?? 0;
+      const p = this.pos(f);
+      if (this.seq[f]?.zona === 'decena') {
+        const x0 = this.pos(INICIO).x, x1 = this.pos(INICIO + EN_LINEA - 1).x;
+        this.scroll = clamp(this.scroll, x0 - p.x, x1 - p.x);
+      } else this.scroll = 0;
       return { x: p.x + this.scroll, y: p.y, s: clamp(Math.min(R.w * 0.17, R.h * 0.5), 40, 96), ax: R.x + R.w / 2, ay: R.y + R.h / 2 };
     }
     let b = this.caja();
     let s = Math.min(R.w / (b.x1 - b.x0), R.h / (b.y1 - b.y0), 72);
     // en pantallas estrechas la línea entera queda diminuta: se encuadra la decena que importa
     if (this.rango && this.morph < 0.01 && s < 20) {
-      b = this.caja(Math.max(0, this.rango[0] - 2), Math.min(EN_LINEA - 1, this.rango[1] + 2));
+      b = this.caja(Math.max(INICIO, this.rango[0] - 2), Math.min(INICIO + EN_LINEA - 1, this.rango[1] + 2));
       s = Math.min(R.w / (b.x1 - b.x0), R.h / (b.y1 - b.y0), 72);
     }
     return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, s, ax: R.x + R.w / 2, ay: R.y + R.h / 2 };
   }
 
   update(dt) {
+    const ka = 1 - Math.exp(-dt * 5);
+    for (const z in this.alfa) this.alfa[z] += (this.alfaObj[z] - this.alfa[z]) * ka;
     const o = this.objetivo();
     const k = this.primerCuadro ? 1 : 1 - Math.exp(-dt * 4.5);
     this.primerCuadro = false;
@@ -168,50 +202,66 @@ export class Camino {
     const pts = [];
     for (let i = 0; i < n; i++) pts.push(this.aPantalla(this.pos(i)));
 
-    // cordón
+    const A = this.alfa, vis = this.visible;
+    const P0 = INICIO, P1 = INICIO + EN_LINEA - 1; // primera y última cuenta de la línea
+
+    // Siguiendo una cuenta, el camino no sale de su franja: el colgante vertical
+    // se metería detrás de la gota. Se recorta con un borde suave arriba.
+    const recorte = this.modo === 'foco';
+    const techo = this.region.y - s * 0.35;
+    ctx.save();
+    if (recorte) {
+      ctx.beginPath();
+      ctx.rect(0, techo, W, H - techo);
+      ctx.clip();
+    }
+
+    // cordón: de la cruz del colgante a la medalla y, desde ella, toda la línea
     const lw = Math.max(1, s * 0.05);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    ctx.lineWidth = lw;
     const cerrado = this.morph > 0.985;
     const med = this.aPantalla(this.medalla());
-    const cordon = (desde, hasta, color) => {
+    const trazo = (lista, color, alfa) => {
+      if (alfa <= 0.01 || lista.length < 2) return;
+      ctx.globalAlpha = vis * alfa;
       ctx.strokeStyle = color;
-      ctx.lineWidth = lw;
       ctx.beginPath();
-      for (let i = desde; i <= hasta; i++) (i === desde ? ctx.moveTo : ctx.lineTo).call(ctx, pts[i].x, pts[i].y);
+      lista.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
       ctx.stroke();
     };
-    cordon(0, EN_LINEA - 1, 'rgba(190,180,230,0.28)');
-    let ultimo = -1;
-    for (let i = 0; i < EN_LINEA; i++) if (this.estado[i]) ultimo = i;
-    if (ultimo > 0) cordon(0, ultimo, 'rgba(255,205,90,0.7)');
+    const GRIS = 'rgba(190,180,230,0.28)', ORO = 'rgba(255,205,90,0.7)';
+    const colg = pts.slice(0, INICIO);
+    const linea = pts.slice(P0, P1 + 1);
+    let hechasC = 0, hechasL = 0;
+    for (let i = 0; i < INICIO; i++) if (this.estado[i]) hechasC = i + 1;
+    for (let i = P0; i <= P1; i++) if (this.estado[i]) hechasL = i - P0 + 1;
+    trazo([...colg, med], GRIS, A.inicio);
+    trazo(colg.slice(0, hechasC), ORO, A.inicio);
+    if (hechasC === INICIO) trazo([colg[INICIO - 1], med], ORO, A.inicio);
+    trazo([med, ...linea], GRIS, A.decena);
+    if (hechasL) trazo([med, ...linea.slice(0, hechasL)], ORO, A.decena);
     if (cerrado) {
-      ctx.globalAlpha = this.visible * clamp((this.morph - 0.985) / 0.015, 0, 1);
-      ctx.strokeStyle = 'rgba(255,205,90,0.7)';
-      ctx.beginPath();
-      ctx.moveTo(pts[EN_LINEA - 1].x, pts[EN_LINEA - 1].y);
-      ctx.lineTo(med.x, med.y);
-      ctx.lineTo(pts[0].x, pts[0].y);
-      ctx.stroke();
-      if (this.colgante > 0) {
-        ctx.globalAlpha = this.visible * this.colgante;
-        ctx.strokeStyle = 'rgba(190,180,230,0.35)';
-        ctx.beginPath();
-        ctx.moveTo(med.x, med.y);
-        ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
-        ctx.stroke();
-      }
-      // medalla de unión
-      ctx.globalAlpha = this.visible;
+      const k = clamp((this.morph - 0.985) / 0.015, 0, 1);
+      trazo([pts[P1], med], hechasL === EN_LINEA ? ORO : GRIS, A.decena * k);
+    }
+    // fila de los rezos finales
+    const fin = pts.slice(P1 + 1);
+    trazo(fin, GRIS, A.final);
+    // medalla de unión
+    const am = Math.max(A.inicio, A.decena);
+    if (am > 0.01) {
+      ctx.globalAlpha = vis * am;
       this.cuenta(ctx, med.x, med.y, s * 0.22, 'circulo', 1, 0, t, tranquilo);
     }
-    ctx.globalAlpha = this.visible;
 
     // separadores entre decenas y número de cada decena
+    ctx.globalAlpha = vis * A.decena;
     ctx.strokeStyle = 'rgba(255,224,138,0.55)';
     ctx.lineWidth = Math.max(1.5, s * 0.05);
-    for (let d = 1; d < 5; d++) {
-      const a = pts[d * POR_DECENA - 1], b = pts[d * POR_DECENA];
+    for (let d = 1; d < 5 && A.decena > 0.01; d++) {
+      const a = pts[P0 + d * POR_DECENA - 1], b = pts[P0 + d * POR_DECENA];
       const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
       const nx = -dy / l, ny = dx / l, L = s * 0.42;
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -220,29 +270,27 @@ export class Camino {
       ctx.lineTo(mx + nx * L, my + ny * L);
       ctx.stroke();
     }
-    if (this.morph < 0.15 && s > 30) {
-      ctx.globalAlpha = this.visible * (1 - this.morph / 0.15);
+    if (this.morph < 0.15 && s > 30 && A.decena > 0.01) {
+      ctx.globalAlpha = vis * A.decena * (1 - this.morph / 0.15);
       ctx.font = `700 ${Math.round(s * 0.26)}px ui-rounded, "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (let d = 0; d < 5; d++) {
-        const a = pts[d * POR_DECENA];
-        const hecha = this.estado[d * POR_DECENA + POR_DECENA - 1];
+        const a = pts[P0 + d * POR_DECENA];
+        const hecha = this.estado[P0 + d * POR_DECENA + POR_DECENA - 1];
         ctx.fillStyle = hecha ? 'rgba(255,214,110,0.85)' : 'rgba(200,192,235,0.55)';
         ctx.fillText(`${d + 1}ª decena`, a.x, a.y - s * 0.8);
       }
-      ctx.globalAlpha = this.visible;
     }
+    ctx.globalAlpha = vis;
 
     // cuentas
     for (let i = 0; i < n; i++) {
       const p = pts[i];
-      if (i >= EN_LINEA) {
-        if (this.colgante <= 0) break;
-        const a = clamp(this.colgante * 6 - (i - EN_LINEA), 0, 1);
-        if (a <= 0) continue;
-        ctx.globalAlpha = this.visible * a;
-      }
+      let ag = A[this.seq[i].zona];
+      if (recorte) ag *= clamp((p.y - techo) / (s * 0.7), 0, 1);
+      if (ag <= 0.01) continue;
+      ctx.globalAlpha = vis * ag;
       const forma = this.seq[i].forma;
       // tamaño del hueco según su estado: pendiente pequeño, actual grande, esperando la forma aún más
       const objetivo = this.estado[i] ? 1 : i === this.actual ? (this.llamar ? 1.6 : 1.28) : 0.78;
@@ -259,8 +307,8 @@ export class Camino {
       }
       const esActual = i === this.actual && !this.estado[i];
       this.cuenta(ctx, p.x, p.y, r, forma, this.estado[i], esActual ? (this.llamar ? 2 : 1) : 0, t, tranquilo, ola);
-      ctx.globalAlpha = this.visible;
     }
+    ctx.restore();
     ctx.globalAlpha = 1;
     drawParticles(ctx, true);
   }

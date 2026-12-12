@@ -1,6 +1,62 @@
 // Textos en español (España): oraciones, misterios e interfaz.
 
+// Letanías de la Virgen (lauretanas), con las invocaciones añadidas en 2018 y 2020.
+const ADVOCACIONES = [
+  'Santa María', 'Santa Madre de Dios', 'Santa Virgen de las vírgenes',
+  'Madre de Cristo', 'Madre de la Iglesia', 'Madre de la misericordia', 'Madre de la divina gracia',
+  'Madre de la esperanza', 'Madre purísima', 'Madre castísima', 'Madre siempre virgen', 'Madre inmaculada',
+  'Madre amable', 'Madre admirable', 'Madre del buen consejo', 'Madre del Creador', 'Madre del Salvador',
+  'Virgen prudentísima', 'Virgen digna de veneración', 'Virgen digna de alabanza', 'Virgen poderosa',
+  'Virgen clemente', 'Virgen fiel',
+  'Espejo de justicia', 'Trono de la sabiduría', 'Causa de nuestra alegría', 'Vaso espiritual',
+  'Vaso digno de honor', 'Vaso de insigne devoción', 'Rosa mística', 'Torre de David', 'Torre de marfil',
+  'Casa de oro', 'Arca de la alianza', 'Puerta del cielo', 'Estrella de la mañana', 'Salud de los enfermos',
+  'Refugio de los pecadores', 'Consuelo de los migrantes', 'Consuelo de los afligidos', 'Auxilio de los cristianos',
+  'Reina de los ángeles', 'Reina de los patriarcas', 'Reina de los profetas', 'Reina de los apóstoles',
+  'Reina de los mártires', 'Reina de los confesores', 'Reina de las vírgenes', 'Reina de todos los santos',
+  'Reina concebida sin pecado original', 'Reina asunta a los cielos', 'Reina del santísimo Rosario',
+  'Reina de la familia', 'Reina de la paz',
+];
+
 export const ORACIONES = {
+  senal: {
+    nombre: 'La señal de la cruz',
+    texto:
+      'Por la señal de la santa cruz, de nuestros enemigos líbranos, Señor, Dios nuestro. ' +
+      'En el nombre del Padre, y del Hijo, y del Espíritu Santo. Amén.',
+  },
+  credo: {
+    nombre: 'Credo',
+    texto:
+      'Creo en Dios, Padre todopoderoso, Creador del cielo y de la tierra. ' +
+      'Creo en Jesucristo, su único Hijo, nuestro Señor, que fue concebido por obra y gracia del Espíritu Santo, ' +
+      'nació de santa María Virgen, padeció bajo el poder de Poncio Pilato, fue crucificado, muerto y sepultado, ' +
+      'descendió a los infiernos, al tercer día resucitó de entre los muertos, subió a los cielos ' +
+      'y está sentado a la derecha de Dios, Padre todopoderoso. Desde allí ha de venir a juzgar a vivos y muertos. ' +
+      'Creo en el Espíritu Santo, la santa Iglesia católica, la comunión de los santos, el perdón de los pecados, ' +
+      'la resurrección de la carne y la vida eterna. Amén.',
+  },
+  jaculatoria: {
+    nombre: 'Oh Jesús mío',
+    texto:
+      'Oh Jesús mío, perdona nuestros pecados, líbranos del fuego del infierno, ' +
+      'lleva al cielo a todas las almas, especialmente a las más necesitadas de tu misericordia.',
+  },
+  letanias: {
+    nombre: 'Letanías de la Virgen',
+    texto:
+      'Señor, ten piedad. Cristo, ten piedad. Señor, ten piedad. Cristo, óyenos. Cristo, escúchanos. ' +
+      'Dios, Padre celestial, ten piedad de nosotros. Dios Hijo, Redentor del mundo, ten piedad de nosotros. ' +
+      'Dios Espíritu Santo, ten piedad de nosotros. Santísima Trinidad, un solo Dios, ten piedad de nosotros. ' +
+      ADVOCACIONES.map((a) => `${a}, ruega por nosotros.`).join(' ') + ' ' +
+      'Cordero de Dios, que quitas el pecado del mundo, perdónanos, Señor. ' +
+      'Cordero de Dios, que quitas el pecado del mundo, escúchanos, Señor. ' +
+      'Cordero de Dios, que quitas el pecado del mundo, ten misericordia de nosotros. ' +
+      'Ruega por nosotros, santa Madre de Dios, para que seamos dignos de alcanzar las promesas de nuestro Señor Jesucristo. ' +
+      'Te pedimos, Señor, que nosotros, tus siervos, gocemos siempre de salud de alma y cuerpo; ' +
+      'y por la gloriosa intercesión de la bienaventurada siempre Virgen María, ' +
+      'seamos librados de las tristezas presentes y disfrutemos de las alegrías eternas. Por Cristo nuestro Señor. Amén.',
+  },
   pn: {
     nombre: 'Padre Nuestro',
     texto:
@@ -81,14 +137,6 @@ export const MISTERIOS = {
 export const ORDINALES = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto'];
 
 // Rezos finales (costumbre española): etiqueta que se muestra encima de cada oración.
-export const FINALES = [
-  { tipo: 'pn', etiqueta: 'Por las intenciones del Papa' },
-  { tipo: 'am', etiqueta: 'Hija de Dios Padre' },
-  { tipo: 'am', etiqueta: 'Madre de Dios Hijo' },
-  { tipo: 'am', etiqueta: 'Esposa de Dios Espíritu Santo' },
-  { tipo: 'gloria', etiqueta: 'Gloria' },
-  { tipo: 'salve', etiqueta: 'La Salve' },
-];
 
 export const UI = {
   rezar: 'Rezar el Rosario',
@@ -98,6 +146,18 @@ export const UI = {
   empezarDecena: 'Rezar',
   siguienteMisterio: 'Siguiente misterio',
   rezosFinales: 'Rezos finales',
+  comienzo: 'Comienzo del Rosario',
+  porElPapa: 'Por el Santo Padre',
+  rosarioFormadoFrase: 'Para terminar, rezamos la Salve a la Virgen.',
+  rezarSalve: 'Rezar la Salve',
+  letaniasPregunta: '¿Rezamos las Letanías?',
+  letaniasFrase: 'Son una lista de nombres bonitos de la Virgen. A cada uno le decimos: «ruega por nosotros».',
+  letaniasSi: 'Sí, rezarlas',
+  letaniasNo: 'No, seguir',
+  papaPregunta: '¿Rezamos por el Papa?',
+  papaFrase: 'Un Padre Nuestro, tres Ave Marías y un Gloria por las intenciones del Santo Padre, para ganar la indulgencia plenaria.',
+  papaSi: 'Sí, por el Papa',
+  terminar: 'Terminar',
   decenaHecha: '¡Decena completada!',
   rosarioFormado: '¡Ya tienes tu rosario!',
   finTitulo: '¡Has rezado el Rosario!',

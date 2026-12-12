@@ -4,7 +4,9 @@ Una app en español para que los niños recen el Rosario forma a forma y complet
 
 ## Cómo se juega
 
-- **Rosario.** Cada oración es una forma: círculo (Ave María), cruz (Padre Nuestro), rombo (Gloria) y corazón (Salve).
+- **Rosario.** Cada oración es una forma: círculo (Ave María), cruz (Padre Nuestro), rombo (Gloria), corazón (Salve), cruz griega (señal de la cruz), triángulo (Credo), llama (jaculatoria «Oh Jesús mío») y estrella (Letanías).
+  - Comienzo, en el colgante del rosario y de abajo arriba: señal de la cruz, Credo, Padre Nuestro, tres Ave Marías (por la fe, la esperanza y la caridad) y Gloria.
+  - Cada decena: Padre Nuestro, diez Ave Marías, Gloria y la jaculatoria de Fátima.
   - Abajo está el camino de formas en gris. La cámara sigue a la oración que toca, y esa forma late resaltada.
   - Arriba, la oración se va llenando de letras doradas. A la vez, la forma del centro se llena de líquido dorado.
   - La pantalla tiene tres franjas (texto, gota de oración y huecos) que cambian de tamaño según el momento: el texto manda mientras se reza, los huecos cuando toca colocar.
@@ -12,7 +14,9 @@ Una app en español para que los niños recen el Rosario forma a forma y complet
   - Cuando la forma está llena, brilla. El niño la arrastra a su sitio en el camino (o la toca).
   - Arrastrando en horizontal sobre los huecos se ve todo el camino; vuelve solo a la oración actual. Una rayita separa cada decena.
   - Antes de cada decena se presenta el misterio. Al terminar la decena, el tramo se ilumina.
-  - Tras las cinco decenas, la línea se cierra en círculo y forma el rosario. Debajo aparecen los rezos finales: Padre Nuestro, tres Ave Marías, Gloria y Salve.
+  - Tras las cinco decenas, la línea se cierra en círculo y forma el rosario, con el colgante debajo. Luego se reza la Salve, en el centro del círculo.
+  - Después se ofrecen, opcionales, las Letanías de la Virgen y un Padre Nuestro, tres Ave Marías y un Gloria por el Papa (indulgencia plenaria).
+  - El comienzo y el final usan la misma pantalla que las decenas: la cámara se acerca a sus formas y esconde el resto del rosario.
   - Los misterios se eligen según el día de la semana.
 - **Intención.** Al empezar un Rosario nuevo se puede escribir por qué o por quién se reza (opcional). Se ve durante el rezo y al final.
 - **Mi registro.** Cuántos Rosarios llevas y un calendario: los días rezados salen en dorado, y al tocar un día se ven la hora, los misterios y la intención.
@@ -49,7 +53,7 @@ Haz doble clic en `serve.cmd` y abre `http://localhost:8085`. También sirve en 
 - `?rapido` hace que el texto vaya 8 veces más rápido.
 - `PS.rezar(intencion)` empieza (sin pasar por la pantalla de intención) o retoma el Rosario.
 - `PS.completar()` termina la oración actual y la coloca en su sitio.
-- `PS.saltarDecena()` y `PS.terminar()` saltan al final de la decena o del Rosario.
+- `PS.saltarDecena()` completa el tramo actual (el comienzo, la decena o el final) y `PS.terminar()` salta al final del Rosario.
 - `PS.pausa()` pausa el juego, y `PS.paso(seg)` avanza el tiempo con el juego en pausa.
 - `PS.darSticker()` concede el sticker de hoy aunque ya se haya ganado.
 - `PS.ir('album')` cambia de pantalla.

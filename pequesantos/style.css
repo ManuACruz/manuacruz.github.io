@@ -208,3 +208,5 @@ button { font-family: inherit; }
 .reg-detalle .hora { font-weight: 700; color: var(--oro-claro); }
 .reg-detalle .int { flex-basis: 100%; font-style: italic; opacity: 0.85; }
 .reg-detalle li.nada { opacity: 0.6; background: none; }
+
+.panel-botones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
