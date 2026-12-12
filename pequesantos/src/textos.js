@@ -189,7 +189,6 @@ export const UI = {
   sinIntencion: 'Saltar',
   rezasPor: 'Rezas por',
   hasRezadoPor: (t) => `Has rezado por: «${t}»`,
-  mantener: 'Mantén pulsada la gota para ir más rápido',
   meses: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
   diasSemana: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
   servidor: 'PequeSantos necesita un servidor local.<br>Haz doble clic en <b>serve.cmd</b> y abre<br><b>http://localhost:8085</b>',

@@ -650,15 +650,6 @@ function dibujar() {
   fe.style.cursor = S.fase === 'lista' ? 'grab' : S.fase === 'arrastrando' ? 'grabbing' : 'default';
   if (F.a > 0.01 && S.pantalla === 'rosario') liquido.draw();
 
-  // ayuda: mantener la gota acelera (en las primeras oraciones)
-  const ay = $('ayuda-gota');
-  const verAyuda = S.pantalla === 'rosario' && S.fase === 'rezando' && S.idx < 3 && !S.acelera && S.rezo > 1.2;
-  ay.hidden = !verAyuda;
-  if (verAyuda) {
-    ay.textContent = UI.mantener;
-    ay.style.transform = `translate(-50%, ${Math.min(F.y + radioGota() + 14, S.zonas.huecos.y - 24).toFixed(0)}px)`;
-  }
-
   // mano-pista: va de la forma a su hueco si el niño no hace nada
   const pista = $('pista');
   const espera = S.idx < 2 ? 1.2 : 4;
