@@ -43,7 +43,7 @@ function feasible(L, n, z) {
   };
   fit(n.char, FRAME.edge);
   if (n.arc) fit(n.arc, FRAME.near);
-  if (n.pin) fit({ x0: n.pin.x - PIN_R, x1: n.pin.x + PIN_R, y0: n.pin.y - PIN_R, y1: n.pin.y + PIN_R }, FRAME.edge);
+  if (n.pin) fit({ x0: n.pin.x - PIN_R, x1: n.pin.x + PIN_R, y0: n.pin.y - PIN_R, y1: n.pin.y1 }, FRAME.edge);
   if (n.dest) fit(n.dest, FRAME.near);
   if (n.goal) fit(n.goal, FRAME.near);
   if (n.foot != null) f.y0 = Math.max(f.y0, n.foot + FRAME.floor / z - hh);

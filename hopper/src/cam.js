@@ -131,7 +131,7 @@ export function frameNeeds(sim, st) {
   if (ch.pin && (ch.state === 'hang' || ch.state === 'swing')) n.arc = needBox(sim);
   if (typeof st === 'string') {
     const p = sim.pin(st);
-    n.pin = { id: p.id, x: p.cx, y: p.cy };
+    n.pin = { id: p.id, x: p.cx, y: p.cy, y1: p.cy + PIN_R };
     if (p.t === 'A') n.dest = box(p.x, p.y + T.hangLen, R);
     else if (p.t === 'B') {
       const len = clamp(Math.hypot(ch.x - p.x, ch.y - p.y), T.swingMinLen, p.len ?? T.swingLen);
@@ -168,7 +168,7 @@ export function frameProblems(n, r, T, nItems, pad = 0) {
   inside('Hopper', n.char, FRAME.edge);
   if (n.arc) inside(n.state === 'hang' ? 'hang' : 'swing', n.arc, FRAME.near);
   if (n.pin) {
-    const pb = box(n.pin.x, n.pin.y, PIN_R);
+    const pb = { ...box(n.pin.x, n.pin.y, PIN_R), y1: n.pin.y1 };
     inside(`pin ${n.pin.id}`, pb, FRAME.edge);
     clearOfHud(`pin ${n.pin.id}`, pb);
   }

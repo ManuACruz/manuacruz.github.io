@@ -4,9 +4,11 @@ A one-finger puzzle platformer. Hopper is a squishy frog-ish blob with a wide mo
 tongue: tap a pin and the tongue shoots out, grabs it and yanks him there. Collect the emoji stickers on
 the way, reach the goal, then stick them into the sticker album.
 
-The rules and numbers follow `pin-hopper-game-spec.md`; its four levels are now among 34, in four worlds. The
-environment is whitebox on purpose;
-the effort went into feel: squash and stretch, the tongue, tweens, particles, hit-stop, screen shake, sound.
+The rules and numbers follow `pin-hopper-game-spec.md`; its four levels are now among 34, in four worlds. The look
+is a sketchbook: Hopper, the ground and the scenery are wax crayon on cream paper, and the pins are big, chunky
+arcade buttons in a black bezel, matte, the only "real" things on the page, so they read as things to press. A
+button is lit when it works and dark when it doesn't, and its cap goes down while Hopper holds it. The feel comes from squash and
+stretch, the tongue, tweens, particles, hit-stop, screen shake and sound.
 
 ## Run it
 
@@ -23,16 +25,18 @@ Held in portrait, the stage rotates itself to landscape.
 
 ## Play
 
-| Pin | Look | What it does |
-| --- | --- | --- |
-| A | orange, arrow up | Tongue grabs it, dash there and hang |
-| B | teal, swing arc | Tongue grabs it, hop to the near end of the arc and swing |
-| C | purple marker on the ground | Let go and walk there |
+| Pin | Name | Look | What it does |
+| --- | --- | --- | --- |
+| A | Pull | orange button, arrow up | Tongue grabs it, pulls Hopper up to it and he hangs |
+| B | Swing | teal button, swing arc | Tongue grabs it, hop to the near end of the arc and swing |
+| C | Walk | purple button buried in the ground | Let go and walk to the spot on the ground right above it |
 
 - **Swipe up** to jump. Walking towards a purple pin and blocked by a wall? Swipe up to climb it.
 - Every sticker in the level is needed at the goal. Fall off, or arrive without them, and the level restarts
   (from the last completed goal on multi-goal levels).
 - Idle for a few seconds and a hand shows the next move.
+- A goal is a mailbox with a walk button buried in the ground under it; the sticker slots float above it.
+  When the goal is done its flag goes up and turns green.
 - At every goal the album page slides in: drag each sticker into its matching slot (or tap a sticker, then its slot).
 - **📒 Album** on the title (or in settings) opens the album menu: every level is a page, in worlds. Finished pages
   show their stickers; tap a page to look at it, flip with ◀ ▶, and **Play** it. A level opens once the one before
@@ -100,12 +104,18 @@ the next pin takes him on screen, 120 px of floor under his feet, and nothing he
 | `src/boards.js` | Album page types and their layouts (also DOM-free; the checker validates pages with it). |
 | `src/tune.js` | Every number. |
 | `src/game.js` | Loop, input, camera, drawing, help hand, win/lose flow. |
-| `src/blob.js` | Hopper: jelly body, eyes, moods, mouth, tongue. |
+| `src/blob.js` | Hopper: a wide green bean with two eye bumps, dot eyes, a very wide mouth, spots; jelly body, moods, tongue. The body draws through its own small layer (crayon outline cut to one silhouette, colour behind it, paper grain). |
+| `src/crayon.js` | The crayon kit: a still wobbly line, crayon dots, wax fills with hatching, paper grain, the paper tile, `edgeOf` (a surface's outline colour). All opaque. |
+| `src/scenery.js` | Each level's art, baked once when it loads: sun, clouds, hills and world props behind; the blocks in front. One look per world (`THEMES`). |
+| `src/pinart.js` | The arcade button sprites (bezel, cap, symbol), pre-rendered per pin type, size, light (lit or dark) and press depth. |
+| `src/mailbox.js` | The goal's mailbox, drawn live: a red post box seen three-quarter on, its flag arm swings up when the goal is done. |
+| `src/pinback.js` | The torn hole in the page each button pokes through (white torn rim; glows in the button's colour when lit), pre-rendered like the buttons. |
 | `src/album.js` | The sticker album page and its drag-and-drop; also draws pages read-only for the album menu. |
 | `src/fx.js` | Easing, tweens, springs, particles, screen shake. |
 | `src/audio.js` | Synthesised sound effects (Web Audio). |
 | `src/sprites.js` | Cached emoji sprites: plain, die-cut sticker, ghost silhouette. |
 | `src/ui.js` | Title, buttons, the album menu, settings panel. |
+| `fonts/` | Fredoka One (SIL Open Font License), so nothing is loaded from the network. |
 
 ## Test hooks
 
@@ -113,6 +123,7 @@ In the browser console:
 
 - `HOP.pause()` / `HOP.pause(false)` stop or resume real time; `HOP.step(2)` advances 2 s in fixed steps and redraws.
 - `HOP.tap('a1')`, `HOP.swipe(0)` act like the player.
+- `HOP.pinOff('a1')` turns a pin off (dark, taps on it do nothing); `HOP.pinOff('a1', false)` turns it back on.
 - `HOP.go(2)` starts the third level in play order (skipping the opening). `HOP.skip()` jumps to the album page.
 - Finished levels are saved in `localStorage` `hopper.done` (a list of level ids).
 - `HOP.place(0)` sticks album item 0 in its slot. `HOP.ch`, `HOP.level`, `HOP.mode` read state.

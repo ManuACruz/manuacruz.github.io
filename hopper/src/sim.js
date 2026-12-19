@@ -2,10 +2,12 @@
 // The game reads `sim.events` every frame to drive sounds, particles and tweens.
 
 export const R = 27; // character collision radius
-export const PIN_R = 30;
+export const PIN_R = 38; // a pin's drawn radius (the button), also its framing box
+export const C_DOWN = 56; // a C (walk) button is buried in its block, its centre this far under the block top;
+// Hopper walks to the spot on the ground right above it
 export const ITEM_R = 22;
 export const STEP = 1 / 120;
-export const GOAL_W = 76;
+export const GOAL_W = 92;
 export const GOAL_H = 94;
 export const SLOT_GAP = 74;
 export const SLOT_UP = 52;
@@ -30,10 +32,10 @@ export function scaleLevel(raw) {
     cams: (raw.cams || []).map(([x, y, z]) => ({ x: x * u, y: y * u, z: z || 1 })),
     solution: raw.solution || [],
   };
-  // A pin C sits on its block: its tap centre is one radius above the block top.
+  // A pin C is buried in its block, under the spot Hopper walks to.
   for (const p of L.pins) {
     p.cx = p.x;
-    p.cy = p.t === 'C' ? p.y - PIN_R : p.y;
+    p.cy = p.t === 'C' ? p.y + C_DOWN : p.y;
   }
   return L;
 }
@@ -121,6 +123,7 @@ export class Sim {
     const p = typeof id === 'string' ? this.pin(id) : id;
     const ch = this.ch, T = this.T;
     if (!p || this.ended) return false;
+    if (p.off) return this.no(p); // a dark (disabled) button does nothing
     const s = ch.state;
     if (p.t === 'A') {
       if ((s === 'hang' || s === 'travel') && ch.pin === p) return this.no(p);

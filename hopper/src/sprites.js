@@ -57,7 +57,7 @@ function sticker(src) {
   return c;
 }
 
-// style: 'plain' | 'sticker' | 'ghost'
+// style: 'plain' | 'sticker' | 'ghost' | 'pale' (a ghost light enough to draw opaque on paper)
 export function emoji(e, style = 'plain') {
   const key = style + e;
   let c = cache.get(key);
@@ -66,6 +66,7 @@ export function emoji(e, style = 'plain') {
   cache.set('plain' + e, b);
   if (style === 'sticker') c = sticker(b);
   else if (style === 'ghost') c = silhouette(b, '#7d8597');
+  else if (style === 'pale') c = silhouette(b, '#cfc4ac');
   else c = b;
   cache.set(key, c);
   return c;

@@ -1,7 +1,7 @@
 // Hopper: loop, input, camera, drawing, help and flow.
 import { T } from './tune.js';
 import { LEVELS, WORLDS } from './levels.js';
-import { Sim, scaleLevel, playSolution, sameSituation, goalSlots, STEP, R, PIN_R, ITEM_R, GOAL_W, GOAL_H } from './sim.js';
+import { Sim, scaleLevel, playSolution, sameSituation, goalSlots, STEP, R, PIN_R, ITEM_R, GOAL_H } from './sim.js';
 import { CamSpots, levelFits, viewScale } from './cam.js';
 import { tween, after, ease, lerp, clamp, rand, pick, burst, ring, confetti, emit, particles, updateTweens, updateParticles, drawParticles, shake, addShake, updateShake, killTweens } from './fx.js';
 import { sfx, unlock } from './audio.js';
@@ -9,13 +9,17 @@ import { Blob } from './blob.js';
 import { Album, roundRect, drawHand } from './album.js';
 import { drawEmoji, emoji, UI_FONT } from './sprites.js';
 import { initUI } from './ui.js';
+import { INK, PAPER, paperCanvas, dots, mix } from './crayon.js';
+import { bakeLevel } from './scenery.js';
+import { pinSprite, PAINT } from './pinart.js';
+import { pinBack } from './pinback.js';
+import { drawMailbox } from './mailbox.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const stage = document.getElementById('stage');
 
-const PIN_COL = { A: '#ff9f1c', B: '#2ec4b6', C: '#9b5de5' };
-const PIN_DARK = { A: '#b86a00', B: '#178a80', C: '#6430a8' };
+const PIN_COL = { A: PAINT.A.c, B: PAINT.B.c, C: PAINT.C.c };
 
 const G = {
   mode: 'title',
@@ -87,6 +91,7 @@ function resize() {
   canvas.height = Math.round(G.H * G.dpr);
   G.s = viewScale(G.W, G.H, T);
   if (G.L) G.fits = levelFits(G.L, G.W, G.H, T);
+  G.artDirty = true;
 }
 window.addEventListener('resize', resize);
 resize();
@@ -109,6 +114,7 @@ function loadLevel(i) {
   ui.showNext(false);
   const L = (G.L = scaleLevel(LEVELS[G.li]));
   G.sim = new Sim(L, T);
+  bakeArt(true);
   G.spots = new CamSpots(L, T);
   G.fits = levelFits(L, G.W, G.H, T);
   G.album = null;
@@ -116,7 +122,10 @@ function loadLevel(i) {
   G.slotFill = {};
   G.spent = new Set();
   G.pinFx = {};
-  for (const p of L.pins) G.pinFx[p.id] = { s: 1, rot: 0, ph: rand(0, 6) };
+  for (const p of L.pins) {
+    const goal = p.t === 'C' && L.goals.some((g) => Math.abs(g.x - p.x) < 1 && Math.abs(g.y - p.y) < 1);
+    G.pinFx[p.id] = { s: 1, rot: 0, ph: rand(0, 6), press: 0, pv: 0, tap: 0, lit: p.off ? 0 : 1, goal };
+  }
   G.hud = L.items.map((it) => ({ id: it.id, kind: it.kind, s: 1, got: false }));
   G.goalFx = L.goals.map(() => ({ s: 1, shake: 0, flag: 0, done: false }));
   killTweens(G.blob);
@@ -133,6 +142,22 @@ function loadLevel(i) {
   G.help = { rec: res.rec, idle: 0, step: null, t: 0 };
   G.route = route.filter((s, k) => s >= 0 && s !== route[k - 1]);
   placeCameraOnGoal();
+}
+
+// The level's crayon art, baked at the resolution the screen needs (rebaked when that changes a lot).
+function artK() {
+  return clamp(G.s * 1.35 * G.dpr, 0.5, 3);
+}
+
+function bakeArt(force) {
+  if (!G.L) return;
+  const k = artK();
+  if (!force && G.art && Math.abs(k / G.art.k - 1) < 0.15) return;
+  G.art = bakeLevel(G.L, LEVELS[G.li].world || 0, k);
+}
+
+function paper() {
+  return G.paper || (G.paper = ctx.createPattern(paperCanvas(), 'repeat'));
 }
 
 function stick(id) {
@@ -310,7 +335,7 @@ function tapAt(x, y) {
   }
   G.swipe = { x0: x, y0: y, done: false };
   G.trail = [{ x, y, t: G.time }];
-  ring(x, y, { size: 6, size1: 26, color: 'rgba(255,255,255,0.8)', width: 3, screen: true, life: 0.25 });
+  ring(x, y, { size: 6, size1: 26, color: 'rgba(61,61,61,0.45)', width: 3, screen: true, life: 0.25 });
 }
 
 const keys = {};
@@ -351,7 +376,7 @@ function handleEvents() {
     switch (ev.type) {
       case 'tap':
         if (ev.pin.t === 'C') {
-          popPin(ev.pin, 1.35);
+          popPin(ev.pin, 1.15);
           ring(ev.pin.cx, ev.pin.cy, { size: 20, size1: 70, color: PIN_COL.C, width: 6 });
           sfx.tap();
         }
@@ -363,7 +388,7 @@ function handleEvents() {
         sfx.tongue();
         after(0.06, () => {
           sfx.flight();
-          popPin(p, 1.45);
+          popPin(p, 1.2);
           ring(p.cx, p.cy, { size: 26, size1: 80, color: PIN_COL[p.t], width: 7 });
           burst(p.cx, p.cy, 6, { kind: 'dot', color: '#ffd6e5', speed: 260, size: 5, g: 300 });
         });
@@ -376,7 +401,7 @@ function handleEvents() {
         sfx.arrive();
         const f = G.pinFx[p.id];
         killTweens(f, 's');
-        f.s = 0.75;
+        f.s = 0.85;
         tween(f, { s: 1 }, 0.45, { ease: ease.elasticOut });
         B.squash(p.t === 'A' ? 3 : 1.5);
         B.tongue.whip = 0.6;
@@ -405,7 +430,7 @@ function handleEvents() {
       case 'drop':
         sfx.drop();
         if (B.release()) sfx.slurp();
-        popPin(ev.pin, 1.35);
+        popPin(ev.pin, 1.15);
         ring(ev.pin.cx, ev.pin.cy, { size: 20, size1: 70, color: PIN_COL.C, width: 6 });
         B.stretch(1.5);
         break;
@@ -439,6 +464,7 @@ function handleEvents() {
       case 'no': {
         sfx.no();
         const f = G.pinFx[ev.pin.id];
+        f.tap = 0.12; // it still clicks down, it just does nothing
         killTweens(f, 'rot');
         f.rot = 0;
         tween(f, { rot: 1 }, 0.4, { ease: ease.linear, update: (o, k) => (o.wob = Math.sin(k * Math.PI * 6) * (1 - k) * 0.35), done: (o) => (o.wob = 0) });
@@ -479,7 +505,7 @@ function dust(x, y, n, k = 1) {
     const side = i % 2 ? 1 : -1;
     emit({
       x: x + side * rand(4, 22), y: y - rand(0, 6), vx: side * rand(60, 260) * k, vy: -rand(20, 120) * k,
-      g: -80, drag: 4, kind: 'puff', color: 'rgba(255,255,255,0.9)', size: rand(6, 12) * (0.6 + k * 0.5), size1: 1, life: rand(0.35, 0.6),
+      g: -80, drag: 4, kind: 'puff', color: 'rgba(232, 214, 180, 0.95)', size: rand(6, 12) * (0.6 + k * 0.5), size1: 1, life: rand(0.35, 0.6),
     });
   }
 }
@@ -757,6 +783,7 @@ function update(dt) {
     sim.events.length = 0;
   }
   for (const f of G.goalFx) f.shake = Math.max(0, f.shake - dt);
+  updatePins(dt);
   const showB = G.mode === 'play' || G.mode === 'intro' || G.mode === 'wipe';
   if (showB !== G.btnShown) {
     G.btnShown = showB;
@@ -778,6 +805,31 @@ function update(dt) {
   G.trail = G.trail.filter((p) => G.time - p.t < 0.25);
 }
 
+// Each button goes down while Hopper holds it (A, B) or is going to or standing on it (C), and clicks
+// down briefly on any tap; it springs back up with a little overshoot. Lit follows `p.off`.
+function updatePins(dt) {
+  if (!dt) return;
+  const ch = G.sim.ch, held = ch.state === 'travel' || ch.state === 'hang' || ch.state === 'swing';
+  const sup = G.sim.support();
+  for (const p of G.L.pins) {
+    const f = G.pinFx[p.id];
+    if (!f) continue;
+    f.tap = Math.max(0, f.tap - dt);
+    let down = f.tap > 0;
+    if (p.t === 'C') down ||= ch.dest === p || (ch.state === 'stand' && Math.abs(ch.x - p.x) <= 4 && sup?.y === p.y);
+    else down ||= held && ch.pin === p;
+    if (down) {
+      f.press = Math.min(1, f.press + dt / 0.05);
+      f.pv = 0;
+    } else {
+      f.pv += (-500 * f.press - 16 * f.pv) * dt;
+      f.press = Math.max(-0.25, f.press + f.pv * dt);
+    }
+    const on = p.off ? 0 : 1;
+    f.lit += clamp(on - f.lit, -dt / 0.15, dt / 0.15);
+  }
+}
+
 function swingWhoosh() {
   const sw = G.sim.ch.sw;
   if (G.sim.ch.state !== 'swing' || !sw) {
@@ -796,7 +848,7 @@ function speedLines() {
   const a = Math.atan2(B.vy, B.vx);
   emit({
     x: B.X - Math.cos(a) * 30 + rand(-18, 18), y: B.Y - 10 - Math.sin(a) * 30 + rand(-18, 18),
-    vx: -Math.cos(a) * 120, vy: -Math.sin(a) * 120, kind: 'spark', color: 'rgba(255,255,255,0.85)', size: rand(3, 6), size1: 1, life: 0.25,
+    vx: -Math.cos(a) * 120, vy: -Math.sin(a) * 120, kind: 'spark', color: 'rgba(61,61,61,0.45)', size: rand(3, 6), size1: 1, life: 0.25,
   });
 }
 
@@ -824,12 +876,15 @@ function updateLook(dt) {
 function render() {
   const { W, H, dpr } = G;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#a9c8ec');
-  bg.addColorStop(1, '#e4eefa');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  if (!G.L) return;
+  if (!G.L) {
+    ctx.fillStyle = paper();
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
+  if (G.artDirty) {
+    G.artDirty = false;
+    bakeArt(false);
+  }
 
   ctx.save();
   ctx.translate(W / 2 + shake.x, H / 2 + shake.y);
@@ -859,30 +914,21 @@ function viewRect() {
 }
 
 function drawWorld(s) {
-  const L = G.L, v = viewRect(), t = G.time;
-  // whitebox grid
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = 2 / s;
-  ctx.beginPath();
-  const gs = 100;
-  for (let x = Math.floor(v.x0 / gs) * gs; x < v.x1; x += gs) {
-    ctx.moveTo(x, v.y0);
-    ctx.lineTo(x, v.y1);
-  }
-  for (let y = Math.floor(v.y0 / gs) * gs; y < v.y1; y += gs) {
-    ctx.moveTo(v.x0, y);
-    ctx.lineTo(v.x1, y);
-  }
-  ctx.stroke();
+  const L = G.L, v = viewRect(), t = G.time, A = G.art;
+  // the page, then the far things
+  ctx.fillStyle = paper();
+  ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0);
+  if (A) drawBaked(A.back, A, v);
   // the drop below the level
   const dg = ctx.createLinearGradient(0, L.h - 40, 0, L.h + 200);
-  dg.addColorStop(0, 'rgba(60, 70, 120, 0)');
-  dg.addColorStop(1, 'rgba(60, 70, 120, 0.35)');
+  dg.addColorStop(0, 'rgba(90, 60, 30, 0)');
+  dg.addColorStop(1, 'rgba(90, 60, 30, 0.22)');
   ctx.fillStyle = dg;
   ctx.fillRect(v.x0, L.h - 40, v.x1 - v.x0, v.y1 - L.h + 40);
 
   drawPinGuides();
-  for (const b of L.blocks) drawBlock(b);
+  if (A) drawBaked(A.front, A, v);
+  else for (const b of L.blocks) drawBlock(b);
   L.goals.forEach(drawGoal);
   L.items.forEach((it) => {
     if (G.sim.got.has(it.id)) return;
@@ -899,6 +945,14 @@ function drawWorld(s) {
   drawShadow();
   G.blob.draw(ctx);
   drawParticles(ctx, false, (e) => emoji(e, 'sticker'));
+}
+
+// Part of a baked layer: only what the view shows.
+function drawBaked(c, A, v) {
+  const B = A.B, kx = c.width / (B.x1 - B.x0), ky = c.height / (B.y1 - B.y0);
+  const x0 = Math.max(v.x0, B.x0), y0 = Math.max(v.y0, B.y0), x1 = Math.min(v.x1, B.x1), y1 = Math.min(v.y1, B.y1);
+  if (x1 <= x0 || y1 <= y0) return;
+  ctx.drawImage(c, (x0 - B.x0) * kx, (y0 - B.y0) * ky, (x1 - x0) * kx, (y1 - y0) * ky, x0, y0, x1 - x0, y1 - y0);
 }
 
 function drawBlock(b) {
@@ -940,67 +994,47 @@ function drawBlock(b) {
   ctx.stroke();
 }
 
+// The goal: a mailbox on the ground (mailbox.js) over its buried walk button. Its flag goes up (green) when
+// the goal is done. The sticker slots float above it. Goals that are not the current one are drawn in faded
+// colours (opaque, not see-through).
+const GOAL_LOOK = {
+  live: { slot: '#fffaf0', ring: mix(PAPER, INK, 0.62) },
+  dim: { slot: '#f3ecdc', ring: mix(PAPER, INK, 0.3) },
+};
+
 function drawGoal(g) {
   const f = G.goalFx[g.i], t = G.time;
   const current = g.i === G.sim.goal && !f.done;
+  const k = current || f.done ? GOAL_LOOK.live : GOAL_LOOK.dim;
   const sx = f.shake > 0 ? Math.sin(f.shake * 40) * 10 * Math.min(1, f.shake * 2) : 0;
   ctx.save();
   ctx.translate(g.x, g.y);
   const breathe = current ? 1 + Math.sin(t * 3) * 0.02 : 1;
   ctx.scale(f.s * (2 - breathe), f.s * breathe);
-  ctx.globalAlpha = current || f.done ? 1 : 0.55;
-  // flag pole
-  ctx.strokeStyle = '#7a5c2e';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(GOAL_W / 2 - 8, -GOAL_H + 4);
-  ctx.lineTo(GOAL_W / 2 - 8, -GOAL_H - 50);
-  ctx.stroke();
-  const fy = -GOAL_H - 50 + (1 - f.flag) * 40;
-  ctx.fillStyle = f.done ? '#3bceac' : '#ff5d8f';
-  ctx.beginPath();
-  const wave = Math.sin(t * 6) * 4;
-  ctx.moveTo(GOAL_W / 2 - 8, fy);
-  ctx.quadraticCurveTo(GOAL_W / 2 + 14, fy + 4 + wave, GOAL_W / 2 + 30, fy + 11);
-  ctx.quadraticCurveTo(GOAL_W / 2 + 14, fy + 18 + wave, GOAL_W / 2 - 8, fy + 22);
-  ctx.fill();
-  // box
-  ctx.fillStyle = '#ffe9a8';
-  ctx.strokeStyle = '#c99a2e';
-  ctx.lineWidth = 4;
-  roundRect(ctx, -GOAL_W / 2, -GOAL_H, GOAL_W, GOAL_H, 12);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#c99a2e';
-  roundRect(ctx, -GOAL_W / 2 + 14, -GOAL_H + 16, GOAL_W - 28, 7, 3);
-  ctx.fill();
-  drawEmoji(ctx, f.done ? '✅' : '📒', 0, -GOAL_H / 2 + 8, 20);
+  drawMailbox(ctx, { dim: k === GOAL_LOOK.dim, done: f.done, flag: f.flag, t, seed: 40 + g.i * 37 });
   ctx.restore();
-  // slots above the goal
+  // the sticker slots above it
   if (f.done) return;
-  const slots = goalSlots(g);
-  slots.forEach((sl, i) => {
+  goalSlots(g).forEach((sl, i) => {
     const fill = G.slotFill[sl.id];
     const miss = f.shake > 0 && f.missing && f.missing.has(sl.id);
     const bob = Math.sin(t * 2.5 + i) * 4;
     const x = sl.x + (miss ? sx : 0), y = sl.y + bob;
     if (G.album && G.album.owns() && fill === null) return;
     ctx.save();
-    ctx.globalAlpha = current ? 1 : 0.5;
-    ctx.fillStyle = miss ? 'rgba(229, 72, 77, 0.35)' : 'rgba(255,255,255,0.55)';
+    ctx.fillStyle = miss ? '#ffd9d6' : k.slot;
     ctx.beginPath();
     ctx.arc(x, y, 30, 0, Math.PI * 2);
     ctx.fill();
     ctx.setLineDash([7, 6]);
-    ctx.lineDashOffset = -t * 15;
-    ctx.strokeStyle = miss ? '#e5484d' : 'rgba(90, 100, 130, 0.6)';
+    ctx.lineDashOffset = current ? -t * 15 : 0;
+    ctx.strokeStyle = miss ? '#e5484d' : k.ring;
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.setLineDash([]);
     ctx.restore();
     if (G.album && G.album.owns()) return; // the album draws them while it is open
     if (fill) drawEmoji(ctx, stick(sl.id), x, y, 25 * fill.s, 'sticker');
-    else drawEmoji(ctx, stick(sl.id), x, y, 22, 'ghost', 0, current ? 0.45 : 0.25);
+    else drawEmoji(ctx, stick(sl.id), x, y, 22, 'pale');
   });
 }
 
@@ -1008,118 +1042,73 @@ function pinPulse() {
   return G.help.pulse ? 1 + Math.max(0, Math.sin(G.time * 6)) * 0.18 : 1;
 }
 
+// Where each pin takes Hopper, in crayon dots: the hang spot under A, the swing arc under B.
 function drawPinGuides() {
   const ch = G.sim.ch, T_ = T;
-  ctx.save();
-  ctx.lineCap = 'round';
   for (const p of G.L.pins) {
     const active = ch.pin === p;
-    ctx.strokeStyle = active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.55)';
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.lineWidth = 4;
-    ctx.setLineDash([1, 12]);
+    const color = mix(PAPER, INK, p.off ? 0.12 : active ? 0.62 : 0.32);
     if (p.t === 'A') {
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y + PIN_R + 6);
-      ctx.lineTo(p.x, p.y + T_.hangLen);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y + T_.hangLen, 5, 0, Math.PI * 2);
-      ctx.fill();
+      const y0 = p.y + PIN_R + 10, y1 = p.y + T_.hangLen;
+      if (y1 - y0 > 6) dots(ctx, [[p.x, y0], [p.x, y1 - 8]], { gap: 12, r: 2.4, color, seed: p.i + 5 });
+      dots(ctx, [[p.x, y1], [p.x, y1 + 1]], { gap: 20, r: 5, color, seed: p.i + 6 });
     } else if (p.t === 'B') {
       const sw = active && ch.sw ? ch.sw : active && ch.fl && ch.fl.swing ? ch.fl.swing : null;
       const L = sw ? sw.L : p.len ?? T_.swingLen;
-      const a = ((p.angle ?? T_.swingAngle) * Math.PI) / 180;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, L, Math.PI / 2 - a, Math.PI / 2 + a);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      const a = ((p.angle ?? T_.swingAngle) * Math.PI) / 180, arc = [];
+      for (let i = 0; i <= 24; i++) {
+        const th = -a + (2 * a * i) / 24;
+        arc.push([p.x + Math.sin(th) * L, p.y + Math.cos(th) * L]);
+      }
+      dots(ctx, arc, { gap: 14, r: 2.6, color, seed: p.i + 7 });
       for (const sgn of [-1, 1]) {
-        ctx.beginPath();
-        ctx.arc(p.x + Math.sin(sgn * a) * L, p.y + Math.cos(a) * L, 6, 0, Math.PI * 2);
-        ctx.fill();
+        const ex = p.x + Math.sin(sgn * a) * L, ey = p.y + Math.cos(a) * L;
+        dots(ctx, [[ex, ey], [ex, ey + 1]], { gap: 20, r: 5.5, color, seed: p.i + 8 + sgn });
       }
     }
-    ctx.setLineDash([]);
   }
-  ctx.restore();
 }
 
 function drawPin(p, s) {
   const f = G.pinFx[p.id], t = G.time;
   const r = Math.max(PIN_R, T.pinMin / s);
-  const idle = 1 + Math.sin(t * 2.2 + f.ph) * 0.035;
+  const idle = 1 + Math.sin(t * 2.2 + f.ph) * 0.03 * f.lit;
   const sc = f.s * idle * pinPulse(p);
-  const col = PIN_COL[p.t], dark = PIN_DARK[p.t];
+  // sprites at the camera's scale (a bit over, for the pops), not at every pop size
+  const px = r * s * G.dpr * 1.15;
+  const put = (sp, a = 1) => {
+    if (!sp || a <= 0.01) return;
+    const ws = (sp.c.width * r) / sp.R0;
+    ctx.globalAlpha = a;
+    ctx.drawImage(sp.c, -ws / 2, -ws / 2, ws, ws);
+    ctx.globalAlpha = 1;
+  };
+  // lit and dark cross-fade only while a button switches
+  const both = (part) => {
+    if (f.lit < 0.99) put(part(false));
+    put(part(true), f.lit);
+  };
   ctx.save();
+  if (p.t === 'C') {
+    // buried in its block: nothing above the ground line, where Hopper stands
+    ctx.beginPath();
+    ctx.rect(p.x - r * 3, p.y + 3, r * 6, r * 4);
+    ctx.clip();
+  }
   ctx.translate(p.cx, p.cy);
+  // the torn hole in the page it pokes through
+  both((lit) => pinBack(p.t, px, lit));
+  ctx.save();
   ctx.rotate(f.wob || 0);
   ctx.scale(sc, sc);
   if (G.help.pulse) {
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillStyle = 'rgba(255, 210, 63, 0.35)';
     ctx.beginPath();
     ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2);
     ctx.fill();
   }
-  if (p.t === 'C') {
-    // map-marker sitting on the block
-    ctx.fillStyle = 'rgba(40,40,80,0.18)';
-    ctx.beginPath();
-    ctx.ellipse(0, PIN_R, r * 0.55, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = dark;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.55, r * 0.35);
-    ctx.lineTo(0, PIN_R - 2);
-    ctx.lineTo(r * 0.55, r * 0.35);
-    ctx.fill();
-  }
-  ctx.fillStyle = dark;
-  ctx.beginPath();
-  ctx.arc(0, 3, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = col;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(0, 0, r - 2.5, 0, Math.PI * 2);
-  ctx.stroke();
-  // glyph
-  ctx.strokeStyle = '#fff';
-  ctx.fillStyle = '#fff';
-  ctx.lineWidth = 5;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  if (p.t === 'A') {
-    ctx.moveTo(0, 10);
-    ctx.lineTo(0, -10);
-    ctx.moveTo(-8, -2);
-    ctx.lineTo(0, -10);
-    ctx.lineTo(8, -2);
-  } else if (p.t === 'B') {
-    ctx.arc(0, -6, 13, Math.PI * 0.2, Math.PI * 0.8);
-  } else {
-    ctx.moveTo(-9, -4);
-    ctx.lineTo(0, 6);
-    ctx.lineTo(9, -4);
-  }
-  ctx.stroke();
-  if (p.t === 'B') {
-    ctx.beginPath();
-    ctx.arc(-10, 3, 3.5, 0, Math.PI * 2);
-    ctx.arc(10, 3, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // shine
-  ctx.fillStyle = 'rgba(255,255,255,0.45)';
-  ctx.beginPath();
-  ctx.ellipse(-r * 0.38, -r * 0.42, r * 0.22, r * 0.13, -0.6, 0, Math.PI * 2);
-  ctx.fill();
+  both((lit) => pinSprite(p.t, px, lit, f.press));
+  ctx.restore();
   ctx.restore();
 }
 
@@ -1130,7 +1119,7 @@ function drawShadow() {
   if (top === Infinity) return;
   const h = top - (ch.y + R) - B.oy;
   const k = clamp(1 - h / 420, 0.25, 1);
-  ctx.fillStyle = `rgba(40, 50, 90, ${0.25 * k})`;
+  ctx.fillStyle = `rgba(70, 50, 25, ${0.22 * k})`;
   ctx.beginPath();
   ctx.ellipse(ch.x, top + 2, 36 * k * B.sx, 8 * k, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -1154,8 +1143,8 @@ function drawHUD() {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(h.s, h.s);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.strokeStyle = 'rgba(70, 90, 140, 0.35)';
+    ctx.fillStyle = 'rgba(255,252,242,0.85)';
+    ctx.strokeStyle = 'rgba(61,61,61,0.45)';
     ctx.lineWidth = 3;
     roundRect(ctx, -sz / 2, -sz / 2, sz, sz, sz * 0.28);
     ctx.fill();
@@ -1196,8 +1185,8 @@ function drawTrail() {
   for (let i = 1; i < G.trail.length; i++) {
     const a = G.trail[i - 1], b = G.trail[i];
     const k = 1 - (G.time - b.t) / 0.25;
-    ctx.strokeStyle = `rgba(255,255,255,${0.7 * k})`;
-    ctx.lineWidth = 14 * k;
+    ctx.strokeStyle = `rgba(61,61,61,${0.16 * k})`;
+    ctx.lineWidth = 10 * k;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
@@ -1245,7 +1234,7 @@ function drawHelp() {
     const len = 120;
     const x = q.x + 40 + Math.sin(lean) * len * e, y = q.y + 30 - Math.cos(lean) * len * e;
     ctx.save();
-    ctx.strokeStyle = `rgba(255,255,255,${0.6 * a})`;
+    ctx.strokeStyle = `rgba(61,61,61,${0.35 * a})`;
     ctx.lineWidth = 10;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -1286,7 +1275,7 @@ function drawWipe() {
   const c = w2s(G.blob.X, G.blob.Y);
   const cx = clamp(c.x, 0, G.W), cy = clamp(c.y, 0, G.H);
   ctx.save();
-  ctx.fillStyle = '#2b2d42';
+  ctx.fillStyle = INK;
   ctx.beginPath();
   ctx.rect(0, 0, G.W, G.H);
   ctx.arc(cx, cy, Math.max(0, w.r), 0, Math.PI * 2, true);
@@ -1376,6 +1365,12 @@ requestAnimationFrame(frame);
 window.HOP = {
   G,
   tap: (id) => G.sim.tapPin(id),
+  // switch a pin off (dark, does nothing) or back on
+  pinOff: (id, off = true) => {
+    const p = G.sim.pin(id);
+    if (p) p.off = off;
+    return !!p;
+  },
   swipe: (lean = 0) => G.sim.swipe(lean),
   // advance the game by `sec` seconds in fixed steps (works while paused)
   step(sec = 1) {

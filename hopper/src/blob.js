@@ -2,17 +2,28 @@
 // Pure presentation: reads the sim's character, never changes it.
 import { R } from './sim.js';
 import { spring, clamp, lerp, ease, rand } from './fx.js';
+import { INK, line, trace, ellipsePts, quadPts, hatch, wax, grain, layer, mix } from './crayon.js';
+
+// Hopper's look (the user's pick, 2026-12-20): a wide, low, slightly lopsided green bean with two eye bumps on
+// its top corners, dot eyes in their outer halves, a very wide mouth, crayon hatching and darker spots.
+// Body space: x right (the way he faces), y down, feet on y = R.
+const LOOK = {
+  // the outline point at angle a (c = cos a, s = sin a, j = jelly wobble)
+  shape: (c, s, j) => (s > 0 ? [c * (50 + 4 * s) * j, -6 + 33 * Math.pow(s, 0.6)] : [c * 50 * j, -6 + 36 * s * j * (1 + 0.1 * c)]),
+  bumps: [[-43, -27, 12.5], [46, -30, 12.5]], // [x, y, r]
+  eyes: [[-47, -28], [50, -31]],
+  eyeR: 4.8,
+  mouth: { L: [-31, -6], R: [36, -9], smile: [3, 12], open: 38 },
+  cheeks: [[-38, 2], [43, -1]],
+  spots: [[-20, -30, 7], [6, -37, 5], [25, -25, 7.5], [-3, -21, 4], [-36, -14, 4], [40, -12, 4], [12, -26, 3.5]], // [x, y, size]
+};
 
 const C = {
   body: '#93d64f',
   bodyLight: '#b8ec74',
   bodyDark: '#4f9a2a',
-  outline: '#21401a',
-  belly: '#dcf7a8',
   mouth: '#6b1230',
   tongue: '#ff6f9c',
-  tongueDark: '#b8325f',
-  cheek: 'rgba(255, 92, 150, 0.62)',
 };
 
 export class Blob {
@@ -225,7 +236,8 @@ export class Blob {
   }
 
   mouthPos() {
-    return this.toWorld(8, -6 + 12 * this.mouth);
+    const m = LOOK.mouth;
+    return this.toWorld((m.L[0] + m.R[0]) / 2, (m.L[1] + m.R[1]) / 2 + 3 + 12 * this.mouth);
   }
 
   tip() {
@@ -242,236 +254,166 @@ export class Blob {
   }
 
   // --- drawing (world space) ---
+  // The body goes through a small layer of its own: there the crayon outline is cut down to one
+  // silhouette, the wax goes in behind it and paper grain is eaten into both, without touching the page.
   draw(ctx) {
-    ctx.save();
-    ctx.globalAlpha *= this.alpha;
-    ctx.translate(this.X, this.Y - this.bob);
+    const M = ctx.getTransform();
+    const sd = Math.hypot(M.a, M.b) * Math.max(1, this.scale);
+    const half = Math.max(8, Math.ceil(125 * sd)), size = half * 2;
+    const wx = this.X, wy = this.Y - this.bob - 12;
+    const ox = Math.round(M.a * wx + M.c * wy + M.e) - half, oy = Math.round(M.b * wx + M.d * wy + M.f) - half;
+    const L = this.layerFor(size), lx = L.getContext('2d');
+    lx.setTransform(1, 0, 0, 1, 0, 0);
+    lx.globalCompositeOperation = 'source-over';
+    lx.globalAlpha = 1;
+    lx.clearRect(0, 0, size + 2, size + 2);
+    lx.setTransform(M.a, M.b, M.c, M.d, M.e - ox, M.f - oy);
+    lx.translate(this.X, this.Y - this.bob);
     if (this.st !== 1) {
-      ctx.rotate(this.sa);
-      ctx.scale(this.st, 1 / this.st);
-      ctx.rotate(-this.sa);
+      lx.rotate(this.sa);
+      lx.scale(this.st, 1 / this.st);
+      lx.rotate(-this.sa);
     }
-    ctx.rotate(this.ang);
-    ctx.scale(this.scale, this.scale);
-    ctx.translate(0, R);
-    ctx.scale(this.fs * this.sx, this.sy);
-    ctx.translate(0, -R);
-    this.drawBody(ctx);
+    lx.rotate(this.ang);
+    lx.scale(this.scale, this.scale);
+    lx.translate(0, R);
+    lx.scale(this.fs * this.sx, this.sy);
+    lx.translate(0, -R);
+    this.drawBody(lx);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha *= this.alpha;
+    ctx.drawImage(L, 0, 0, size, size, ox, oy, size, size);
     ctx.restore();
     this.drawTongue(ctx);
   }
 
-  bodyPath(ctx) {
+  layerFor(size) {
+    const c = this.layerC;
+    if (c && c.width >= size && c.height >= size) return c;
+    return (this.layerC = layer(Math.max(size, c?.width || 0), Math.max(size, c?.height || 0)));
+  }
+
+  // The outline, sampled along its smoothing curves (body space).
+  bodyPts() {
     const N = 20, t = this.t, w = this.wob;
     const pts = [];
     for (let i = 0; i < N; i++) {
       const a = (i / N) * Math.PI * 2;
       const c = Math.cos(a), s = Math.sin(a);
       const j = 1 + w * 0.06 * Math.sin(a * 3 + t * 11) + 0.015 * Math.sin(a * 2 - t * 2.7);
-      let px, py;
-      if (s > 0) {
-        px = c * (41 + 6 * s) * j;
-        py = -9 + 36 * Math.pow(s, 0.55);
-      } else {
-        px = c * 41 * j;
-        py = -9 + 43 * s * j;
-      }
-      pts.push([px, py]);
+      pts.push(LOOK.shape(c, s, j));
     }
-    ctx.beginPath();
-    const m0x = (pts[N - 1][0] + pts[0][0]) / 2, m0y = (pts[N - 1][1] + pts[0][1]) / 2;
-    ctx.moveTo(m0x, m0y);
+    const out = [];
     for (let i = 0; i < N; i++) {
-      const p = pts[i], n = pts[(i + 1) % N];
-      ctx.quadraticCurveTo(p[0], p[1], (p[0] + n[0]) / 2, (p[1] + n[1]) / 2);
+      const p = pts[i], n = pts[(i + 1) % N], q = pts[(i + N - 1) % N];
+      const a0 = (q[0] + p[0]) / 2, a1 = (q[1] + p[1]) / 2, b0 = (p[0] + n[0]) / 2, b1 = (p[1] + n[1]) / 2;
+      for (let k = 0; k < 4; k++) {
+        const s = k / 4, u = 1 - s;
+        out.push([u * u * a0 + 2 * u * s * p[0] + s * s * b0, u * u * a1 + 2 * u * s * p[1] + s * s * b1]);
+      }
     }
-    ctx.closePath();
+    return out;
   }
 
+  // 1. the crayon outline of body and eye bumps, paper grain in the line only; 2. their insides cut away, so
+  // one silhouette line is left; 3. the colour behind it, right up to the line (opaque); 4. the texture,
+  // cheeks, dot eyes and the wide mouth. Nothing in it is random, so it never boils.
   drawBody(ctx) {
-    const E1 = { x: -13, y: -45, r: 15 }, E2 = { x: 16, y: -47, r: 16 };
-    const bump = (e) => {
+    const body = this.bodyPts();
+    const parts = [body, ...LOOK.bumps.map(([x, y, r]) => ellipsePts(x, y, r, r, 24))];
+    parts.forEach((p, i) => line(ctx, p, { closed: true, color: INK, width: 8.5, seed: 101 + i, amp: 1.3, freq: 14 }));
+    grain(ctx, 0.38, 0.5, 2);
+    grain(ctx, 0.2, 0.35, 4);
+    const path = () => {
       ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      for (const p of parts) {
+        ctx.moveTo(p[0][0], p[0][1]);
+        for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]);
+        ctx.closePath();
+      }
     };
-    // outline pass then fill pass = one merged silhouette
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = C.outline;
-    this.bodyPath(ctx);
-    ctx.stroke();
-    bump(E1);
-    ctx.stroke();
-    bump(E2);
-    ctx.stroke();
-    const g = ctx.createLinearGradient(0, -60, 0, 30);
-    g.addColorStop(0, C.bodyLight);
-    g.addColorStop(0.55, C.body);
-    g.addColorStop(1, C.bodyDark);
-    ctx.fillStyle = g;
-    this.bodyPath(ctx);
-    ctx.fill();
-    bump(E1);
-    ctx.fill();
-    bump(E2);
-    ctx.fill();
-
-    // belly + gloss
     ctx.save();
-    this.bodyPath(ctx);
-    ctx.clip();
-    ctx.fillStyle = C.belly;
-    ctx.globalAlpha = 0.55;
-    ctx.beginPath();
-    ctx.ellipse(6, 14, 27, 15, 0, 0, Math.PI * 2);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+    path();
+    ctx.fill();
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = C.body;
+    path();
     ctx.fill();
     ctx.restore();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.beginPath();
-    ctx.ellipse(-26, -22, 5, 9, 0.5, 0, Math.PI * 2);
-    ctx.fill();
 
-    this.drawEye(ctx, E1, 11, 0);
-    this.drawEye(ctx, E2, 12, 1);
+    ctx.save();
+    path();
+    ctx.clip();
+    this.texture(ctx);
+    ctx.restore();
 
-    // cheeks
-    ctx.fillStyle = C.cheek;
-    ctx.beginPath();
-    ctx.ellipse(-31, 0, 7, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(38, -4, 4.5, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-
+    const pink = mix(C.body, '#ff5c96', 0.6);
+    LOOK.cheeks.forEach(([cx, cy], i) => wax(ctx, ellipsePts(cx, cy, 6.5, 4, 14), { color: pink, seed: 180 + i, offset: [0, 0], amp: 0.6 }));
+    LOOK.eyes.forEach((e, i) => this.drawDot(ctx, e, LOOK.eyeR, i));
     this.drawMouth(ctx);
   }
 
-  drawEye(ctx, e, r, i) {
-    const cx = e.x, cy = e.y - 1;
-    const mood = this.mood;
-    if (mood === 'happy' || this.state === 'won') {
-      ctx.strokeStyle = C.outline;
-      ctx.lineWidth = 4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(cx, cy + 4, r * 0.65, Math.PI * 1.15, Math.PI * 1.85);
-      ctx.stroke();
-      return;
-    }
-    ctx.fillStyle = '#fff';
-    ctx.strokeStyle = C.outline;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
-    ctx.clip();
-    if (mood === 'dizzy' || this.state === 'dead') {
-      ctx.strokeStyle = '#222';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      const rot = this.t * 12 * (i ? 1 : -1);
-      for (let k = 0; k < 28; k++) {
-        const a = rot + k * 0.45, rr = k * 0.32;
-        ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
-      }
-      ctx.stroke();
-    } else {
-      const pr = mood === 'scared' ? 3.2 : 5.6 + i * 0.4;
-      const px = cx + this.pupX, py = cy + this.pupY;
-      ctx.fillStyle = '#1b1b2a';
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.beginPath();
-      ctx.arc(px - pr * 0.35, py - pr * 0.4, pr * 0.38, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // lids: blink, sad droop
-    let lid = this.blinkP < 1 ? Math.sin(this.blinkP * Math.PI) : 0;
-    if (mood === 'sad') lid = Math.max(lid, 0.45);
-    if (this.state === 'hang' || this.state === 'swing') lid = Math.max(lid, 0.12);
-    if (lid > 0.01) {
-      ctx.fillStyle = C.body;
-      const top = cy - r - 1;
-      if (mood === 'sad') {
-        ctx.beginPath();
-        const tilt = i ? -1 : 1;
-        ctx.moveTo(cx - r - 2, top);
-        ctx.lineTo(cx + r + 2, top);
-        ctx.lineTo(cx + r + 2, top + lid * 2 * r - tilt * 4);
-        ctx.lineTo(cx - r - 2, top + lid * 2 * r + tilt * 4);
-        ctx.fill();
-      } else ctx.fillRect(cx - r - 2, top, 2 * r + 4, lid * 2 * r + 1);
-      ctx.strokeStyle = C.outline;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(cx - r, top + lid * 2 * r + 0.5);
-      ctx.lineTo(cx + r, top + lid * 2 * r + 0.5);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.strokeStyle = C.outline;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
+  // The crayon texture inside the body (body space, clipped to it): light hatching and darker spots.
+  texture(ctx) {
+    hatch(ctx, { x0: -66, y0: -80, x1: 66, y1: 40 }, { color: C.bodyLight, under: C.body, seed: 5, gap: 6, alpha: 0.55, width: 2, slope: 0.6 });
+    const dark = mix(C.body, C.bodyDark, 0.5);
+    for (const [x, y, s] of LOOK.spots) wax(ctx, ellipsePts(x, y, s * 1.2, s, 14), { color: dark, seed: 300 + x, offset: [0, 0], amp: 0.8 });
   }
 
+  // A dot eye. It shifts a little to look, blinks to a dash, squints when happy, crosses when dizzy,
+  // shrinks when scared. No eyebrows (the user's call): a sad Hopper drops his eyes a little and frowns.
+  drawDot(ctx, [ex, ey], r, i) {
+    const mood = this.mood, st = this.state, pen = { color: INK, amp: 0.4, seed: 130 + i };
+    if (mood === 'happy' || st === 'won') {
+      line(ctx, quadPts(ex - 6, ey + 2, ex, ey - 7, ex + 6, ey + 2, 6), { ...pen, width: 3.8 });
+      return;
+    }
+    if (mood === 'dizzy' || st === 'dead') {
+      line(ctx, [[ex - 5, ey - 5], [ex + 5, ey + 5]], { ...pen, width: 3.2 });
+      line(ctx, [[ex + 5, ey - 5], [ex - 5, ey + 5]], { ...pen, width: 3.2, seed: 134 + i });
+      return;
+    }
+    if (this.blinkP < 1) {
+      line(ctx, [[ex - 5, ey], [ex + 5, ey]], { ...pen, width: 3.2 });
+      return;
+    }
+    const sad = mood === 'sad' ? 2 : 0;
+    const x = ex + this.pupX * 0.45, y = ey + sad + this.pupY * 0.45, rr = mood === 'scared' ? r * 0.7 : r;
+    wax(ctx, ellipsePts(x, y, rr, rr * 1.15, 14), { color: INK, seed: 138 + i, offset: [0, 0], amp: 0.5 });
+  }
+
+  // The wide mouth between the eyes: a smile line when shut, opening downwards.
   drawMouth(ctx) {
-    const o = this.mouth;
-    const Lx = -29, Ly = -9, Rx = 37, Ry = -15;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = C.outline;
+    const o = this.mouth, m = LOOK.mouth, [Lx, Ly] = m.L, [Rx, Ry] = m.R;
+    const mx = m.smile[0], my = (Ly + Ry) / 2;
+    const pen = { color: INK, width: 4.5, amp: 0.6 };
     if (this.mood === 'sad' && o < 0.2) {
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(Lx + 6, Ly + 2);
-      ctx.quadraticCurveTo(10, -22, Rx - 6, Ry + 2);
-      ctx.stroke();
+      line(ctx, quadPts(Lx + 6, Ly + 4, mx, my - 8, Rx - 6, Ry + 4), { ...pen, seed: 140 });
       return;
     }
     if (o < 0.06) {
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(Lx, Ly);
-      ctx.quadraticCurveTo(6, 10, Rx, Ry);
-      ctx.stroke();
-      // dimples
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(Lx - 3, Ly - 4);
-      ctx.quadraticCurveTo(Lx - 1, Ly + 1, Lx + 2, Ly + 2);
-      ctx.moveTo(Rx + 3, Ry - 4);
-      ctx.quadraticCurveTo(Rx + 1, Ry + 1, Rx - 2, Ry + 2);
-      ctx.stroke();
+      line(ctx, quadPts(Lx, Ly, mx, m.smile[1], Rx, Ry), { ...pen, seed: 141 });
+      line(ctx, quadPts(Lx - 3, Ly - 4, Lx - 1, Ly + 1, Lx + 2, Ly + 2, 5), { ...pen, width: 3, seed: 142 });
+      line(ctx, quadPts(Rx + 3, Ry - 4, Rx + 1, Ry + 1, Rx - 2, Ry + 2, 5), { ...pen, width: 3, seed: 143 });
       return;
     }
-    const mouthPath = () => {
-      ctx.beginPath();
-      ctx.moveTo(Lx, Ly);
-      ctx.quadraticCurveTo(5, -9 + 6 * (1 - o), Rx, Ry);
-      ctx.quadraticCurveTo(8, 2 + 40 * o, Lx, Ly);
-      ctx.closePath();
-    };
-    mouthPath();
+    const top = quadPts(Lx, Ly, mx, my + 4 * (1 - o) - 2, Rx, Ry, 12);
+    const bot = quadPts(Rx, Ry, mx + 3, my + 11 + m.open * o, Lx, Ly, 12);
+    const rim = [...top, ...bot.slice(1, -1)];
+    trace(ctx, rim, true);
     ctx.fillStyle = C.mouth;
     ctx.fill();
     ctx.save();
     ctx.clip();
     ctx.fillStyle = C.tongue;
     ctx.beginPath();
-    ctx.ellipse(8, 2 + 18 * o, 19, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(mx + 3, my + 8 + m.open * o * 0.55, 19, 10, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    mouthPath();
-    ctx.lineWidth = 4;
-    ctx.stroke();
+    line(ctx, rim, { ...pen, closed: true, seed: 144 });
   }
 
   drawTongue(ctx) {
@@ -504,13 +446,8 @@ export class Blob {
 
   strokeTongue(ctx, x0, y0, cx, cy, x1, y1, w, tipR) {
     ctx.lineCap = 'round';
-    ctx.strokeStyle = C.tongueDark;
-    ctx.lineWidth = w + 5;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.quadraticCurveTo(cx, cy, x1, y1);
-    ctx.stroke();
-    ctx.fillStyle = C.tongueDark;
+    line(ctx, quadPts(x0, y0, cx, cy, x1, y1, 14), { color: INK, width: w + 5, seed: 150, amp: 0.7 });
+    ctx.fillStyle = INK;
     ctx.beginPath();
     ctx.arc(x1, y1, tipR + 2.5, 0, Math.PI * 2);
     ctx.fill();
@@ -525,13 +462,13 @@ export class Blob {
     ctx.arc(x1, y1, tipR, 0, Math.PI * 2);
     ctx.fill();
     // centre groove + shine
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = mix(C.tongue, '#ffffff', 0.35);
     ctx.lineWidth = Math.max(2, w * 0.22);
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.quadraticCurveTo(cx, cy, x1, y1);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillStyle = mix(C.tongue, '#ffffff', 0.6);
     ctx.beginPath();
     ctx.arc(x1 - tipR * 0.3, y1 - tipR * 0.35, tipR * 0.3, 0, Math.PI * 2);
     ctx.fill();
